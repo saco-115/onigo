@@ -9,9 +9,18 @@ const gameoverScreen = document.getElementById('gameover-screen');
 const startBtn = document.getElementById('start-btn');
 const restartBtn = document.getElementById('restart-btn');
 const homeBtn = document.getElementById('home-btn');
+
 homeBtn.addEventListener('click', () => {
+    gameState = 'START';
+
+    clearInterval(timerInterval);
+
     gameoverScreen.style.display = 'none';
+    zukanScreen.style.display = 'none';
+    gachaScreen.style.display = 'none';
+
     startScreen.style.display = 'flex';
+
     updateCharSelect();
 });
 const openGachaBtn = document.getElementById('open-gacha-btn');
