@@ -13,7 +13,7 @@
             align-items: center; justify-content: center; min-height: 100vh; overflow: hidden;
         }
         h1 { margin: 5px 0; font-size: 1.4rem; color: #ff6b81; text-shadow: 2px 2px #ff4757; text-align: center; }
-        
+
         #game-wrapper {
             display: flex;
             flex-direction: column;
@@ -22,7 +22,7 @@
             max-width: 800px;
             padding: 0 10px;
         }
-        
+
         .ui-panel {
             display: flex;
             justify-content: space-between;
@@ -167,10 +167,11 @@
 <body>
     <div id="game-wrapper">
         <h1>🍓 フルーツ鬼ごっこ！ 🍇</h1>
-        
+
         <div class="ui-panel">
             <div class="stat-item">生存時間: <span id="time-display">0</span>秒</div>
             <div class="stat-item">スコア: <span id="score-display">0</span></div>
+            <div class="stat-item">累計: <span id="total-play-display">0</span>分</div>
             <div class="stat-item coin-display">コイン: <span id="coin-display">0</span>枚</div>
             <div class="stat-item">スキル: <span id="skill-cd">OK!</span></div>
         </div>
@@ -261,11 +262,22 @@ const resultText = document.getElementById('result-text');
 const gachaResult = document.getElementById('gacha-result');
 const charSelectGrid = document.getElementById('char-select-grid');
 const zukanContentList = document.getElementById('zukan-content-list');
+const totalPlayDisplay = document.getElementById('total-play-display');
 
-let saveData = JSON.parse(localStorage.getItem('fruit_tag_save')) || {
-    coins: 50,
-    unlocked: ['strawberry']
-};
+// 以前のセーブデータを引き継ぎながら、累計プレイ時間を追加する
+let saveData;
+try {
+    saveData = JSON.parse(localStorage.getItem('fruit_tag_save'));
+} catch (e) {
+    saveData = null;
+}
+if (!saveData || typeof saveData !== 'object') {
+    saveData = { coins: 50, unlocked: ['strawberry'], totalPlaySeconds: 0 };
+}
+if (typeof saveData.coins !== 'number') saveData.coins = 50;
+if (!Array.isArray(saveData.unlocked)) saveData.unlocked = ['strawberry'];
+if (!saveData.unlocked.includes('strawberry')) saveData.unlocked.unshift('strawberry');
+if (typeof saveData.totalPlaySeconds !== 'number') saveData.totalPlaySeconds = 0;
 
 function saveGame() {
     localStorage.setItem('fruit_tag_save', JSON.stringify(saveData));
@@ -277,8 +289,58 @@ const allyCharacters = {
     watermelon: { name: '🍉 スイカ', desc: '攻撃: 種地雷 / 防御: 頑丈な皮', detail: '硬い皮と重い体躯が自慢のタンク役。地雷で鬼の足止めをする。' },
     banana: { name: '🍌 バナナ', desc: '攻撃: 皮トラップ / 防御: ダッシュ', detail: '驚異的な俊足とバナナの皮トラップで鬼を派手に転ばせる。' },
     melon: { name: '🍈 メロン', desc: 'スキル: 爆弾網メロンネット', detail: '高級感あふれる網目模様のパワー系フルーツ。周囲に種をばらまく。' },
-    peach: { name: '🍑 モモ', desc: 'スキル: 桃源郷バリア＆回復', detail: '優しく包み込むようなオーラで高得点ボーナスをもたらす幸運のモモ。' }
+    peach: { name: '🍑 モモ', desc: 'スキル: 桃源郷バリア＆回復', detail: '優しく包み込むようなオーラで高得点ボーナスをもたらす幸運のモモ。' },
+    dragon: { name: '🐉 ドラゴンフルーツ', desc: '課金限定キャラクター', detail: '特別な課金限定キャラクター。購入機能は準備中。' },
+    pineapple: { name: '🍍 パイナップル', desc: '課金限定キャラクター', detail: '特別な課金限定キャラクター。購入機能は準備中。' }
 };
+
+// キャラクターの解放条件（プレイ時間は累計）
+const unlockConditions = {
+    strawberry: { type: 'free' },
+    grape: { type: 'coin', coins: 300 },
+    watermelon: { type: 'time', seconds: 300 },
+    banana: { type: 'both', coins: 500, seconds: 600 },
+    melon: { type: 'both', coins: 1000, seconds: 1200 },
+    peach: { type: 'both', coins: 1500, seconds: 1800 },
+    dragon: { type: 'paid' },
+    pineapple: { type: 'paid' }
+};
+
+function canUnlockCharacter(key) {
+    const c = unlockConditions[key];
+    if (!c || c.type === 'paid' || c.type === 'free') return false;
+    if (c.type === 'coin') return saveData.coins >= c.coins;
+    if (c.type === 'time') return saveData.totalPlaySeconds >= c.seconds;
+    if (c.type === 'both') return saveData.coins >= c.coins && saveData.totalPlaySeconds >= c.seconds;
+    return false;
+}
+
+function unlockCharacter(key) {
+    if (saveData.unlocked.includes(key) || !canUnlockCharacter(key)) return false;
+    const c = unlockConditions[key];
+    if (c.coins) saveData.coins -= c.coins;
+    saveData.unlocked.push(key);
+    saveGame();
+    return true;
+}
+
+function checkTimeUnlocks() {
+    // 累計5分でスイカを自動解放
+    if (saveData.totalPlaySeconds >= 300 && !saveData.unlocked.includes('watermelon')) {
+        saveData.unlocked.push('watermelon');
+        saveGame();
+    }
+}
+
+function getUnlockText(key) {
+    const c = unlockConditions[key];
+    if (c.type === 'free') return '最初から使用可能';
+    if (c.type === 'coin') return `${c.coins}コイン`;
+    if (c.type === 'time') return `累計${c.seconds / 60}分プレイ`;
+    if (c.type === 'both') return `${c.coins}コイン＋累計${c.seconds / 60}分プレイ`;
+    if (c.type === 'paid') return '課金限定（購入機能は準備中）';
+    return '';
+}
 
 const enemyCharacters = [
     { name: '🍴 コックさん鬼', desc: 'スピード: 普通 / 脅威度: ★☆☆', detail: 'キッチンから脱走したフルーツたちを狙う最初のコック。フォークとナイフが武器。' },
@@ -295,19 +357,25 @@ function updateCharSelect() {
         let char = allyCharacters[key];
         let isUnlocked = saveData.unlocked.includes(key);
         let isSelected = selectedChar === key;
+        let conditionText = getUnlockText(key);
+        let canUnlock = canUnlockCharacter(key);
 
         let card = document.createElement('div');
         card.className = `char-card ${isSelected ? 'selected' : ''} ${!isUnlocked ? 'locked' : ''}`;
-        card.innerHTML = `<h3>${char.name} ${isUnlocked ? '' : '🔒'}</h3><p>${char.desc}</p>`;
-        if (isUnlocked) {
-            card.addEventListener('click', () => {
+        card.innerHTML = `<h3>${char.name} ${isUnlocked ? '' : '🔒'}</h3><p>${isUnlocked ? char.desc : conditionText}</p>${!isUnlocked && canUnlock ? '<p style="color:#7bed9f">タップして解放</p>' : ''}`;
+        card.addEventListener('click', () => {
+            if (isUnlocked) {
                 selectedChar = key;
                 updateCharSelect();
-            });
-        }
+            } else if (canUnlock && unlockCharacter(key)) {
+                selectedChar = key;
+                updateCharSelect();
+            }
+        });
         charSelectGrid.appendChild(card);
     });
     coinDisplay.textContent = saveData.coins;
+    if (totalPlayDisplay) totalPlayDisplay.textContent = Math.floor(saveData.totalPlaySeconds / 60);
 }
 updateCharSelect();
 
@@ -322,7 +390,8 @@ function renderZukan() {
             div.innerHTML = `
                 <h4>${char.name} ${isUnlocked ? '' : '（未解放 🔒）'}</h4>
                 <p><b>能力:</b> ${char.desc}</p>
-                <p><b>解説:</b> ${isUnlocked ? char.detail : 'ガチャで当てると詳細が解放されます！'}</p>
+                <p><b>解放条件:</b> ${getUnlockText(key)}</p>
+                <p><b>解説:</b> ${isUnlocked ? char.detail : '解放条件を達成すると使用できます。'} </p>
             `;
             zukanContentList.appendChild(div);
         });
@@ -361,7 +430,8 @@ spinGachaBtn.addEventListener('click', () => {
     saveGame();
     coinDisplay.textContent = saveData.coins;
 
-    let allKeys = Object.keys(allyCharacters);
+    // 課金限定キャラは通常ガチャから出ない
+    let allKeys = Object.keys(allyCharacters).filter(k => unlockConditions[k].type !== 'paid');
     let lockedKeys = allKeys.filter(k => !saveData.unlocked.includes(k));
 
     let gotKey;
@@ -481,10 +551,14 @@ function initGame() {
     timerInterval = setInterval(() => {
         if (gameState === 'PLAYING') {
             gameTime++; score += 10;
+            saveData.totalPlaySeconds++;
+            checkTimeUnlocks();
             if (gameTime % 5 === 0) earnedCoins += 1;
             timeDisplay.textContent = gameTime;
             scoreDisplay.textContent = score;
             coinDisplay.textContent = saveData.coins + earnedCoins;
+            if (totalPlayDisplay) totalPlayDisplay.textContent = Math.floor(saveData.totalPlaySeconds / 60);
+            saveGame();
             if (gameTime % 10 === 0 && oni.speed < 5.5) oni.speed += 0.1;
             if (Math.random() < 0.4) spawnItem();
         }
@@ -585,6 +659,7 @@ function gameOver() {
     gameState = 'GAMEOVER'; clearInterval(timerInterval);
     saveData.coins += earnedCoins;
     saveGame();
+    updateCharSelect();
     resultText.innerHTML = `生存時間: <b>${gameTime}</b> 秒<br>獲得コイン: <b style="color:#f1c40f">+${earnedCoins}枚</b><br>最終スコア: <b>${score}</b> 点`;
     gameoverScreen.style.display = 'flex';
 }
@@ -635,6 +710,8 @@ function draw() {
     else if (selectedChar === 'banana') drawBanana(player.x, player.y, player.radius);
     else if (selectedChar === 'melon') drawMelon(player.x, player.y, player.radius + 4, player.isShielding);
     else if (selectedChar === 'peach') drawPeach(player.x, player.y, player.radius + 2, player.isShielding);
+    else if (selectedChar === 'dragon') drawEmojiCharacter('🐉', player.x, player.y);
+    else if (selectedChar === 'pineapple') drawEmojiCharacter('🍍', player.x, player.y);
 
     requestAnimationFrame(gameLoop);
 }
@@ -692,6 +769,15 @@ function drawPeach(x, y, radius, isShielding) {
     ctx.save(); ctx.translate(x, y);
     if (isShielding) { ctx.beginPath(); ctx.arc(0, 0, radius + 10, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255, 154, 162, 0.5)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ff6b81'; ctx.stroke(); }
     ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fillStyle = '#ffb7b2'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ff9aa2'; ctx.stroke();
+    ctx.restore();
+}
+
+function drawEmojiCharacter(emoji, x, y) {
+    ctx.save();
+    ctx.font = '32px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emoji, x, y);
     ctx.restore();
 }
 
