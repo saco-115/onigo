@@ -120,7 +120,7 @@ function canUnlockCharacter(key) {
     if (c.type === 'time') return saveData.totalPlaySeconds >= c.seconds;
     if (c.type === 'both') {
         return saveData.coins >= c.coins &&
-               saveData.totalPlaySeconds >= c.seconds;
+            saveData.totalPlaySeconds >= c.seconds;
     }
 
     return false;
@@ -389,7 +389,8 @@ let oni = {
     y: 100,
     radius: 24,
     speed: 2.5,
-    stunTimer: 0
+    stunTimer: 0,
+    level: 1
 };
 
 let seeds = [];
@@ -589,6 +590,7 @@ function initGame() {
     oni.y = 100;
     oni.stunTimer = 0;
     oni.speed = 2.5;
+    oni.level = 1;
 
     seeds = [];
     traps = [];
@@ -620,8 +622,16 @@ function initGame() {
 
             saveGame();
 
-            if (gameTime % 10 === 0 && oni.speed < 5.5) {
-                oni.speed += 0.1;
+            // 30秒で激辛シェフ鬼に変化
+            if (gameTime >= 30 && oni.level === 1) {
+                oni.level = 2;
+                oni.speed = 3.5;
+            }
+
+            // 60秒で黄金グルメ鬼に変化
+            if (gameTime >= 60 && oni.level === 2) {
+                oni.level = 3;
+                oni.speed = 4.5;
             }
 
             if (Math.random() < 0.4) {
@@ -900,7 +910,15 @@ function draw() {
 
     ctx.beginPath();
     ctx.arc(0, 0, oni.radius, 0, Math.PI * 2);
-    ctx.fillStyle = oni.stunTimer > 0 ? '#3498db' : '#e67e22';
+    if (oni.stunTimer > 0) {
+        ctx.fillStyle = '#3498db';
+    } else if (oni.level === 1) {
+        ctx.fillStyle = '#e67e22';
+    } else if (oni.level === 2) {
+        ctx.fillStyle = '#e74c3c';
+    } else {
+        ctx.fillStyle = '#f1c40f';
+    }
     ctx.fill();
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#d35400';
@@ -916,8 +934,13 @@ function draw() {
     ctx.fillStyle = '#fff';
     ctx.font = '14px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('🍴', 0, 6);
-
+    if (oni.level === 1) {
+        ctx.fillText('🍴', 0, 6);
+    } else if (oni.level === 2) {
+        ctx.fillText('🔥', 0, 6);
+    } else {
+        ctx.fillText('⭐', 0, 6);
+    }
     ctx.restore();
 
     // プレイヤーの描画
