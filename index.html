@@ -26,6 +26,7 @@
             <div id="start-screen" class="overlay">
                 <h2>フルーツ大脱走！</h2>
                 <p>画面をスライドして移動！下のスキルボタンでいつでも技が発動できるよ！</p>
+                <p id="char-select-hint">使うフルーツを選んでね！</p>
                 <div class="character-select" id="char-select-grid"></div>
                 <div class="stat-item">
     ⏱️ 累計プレイ時間：
@@ -55,6 +56,10 @@
                     <button class="tab-btn" id="tab-enemy">敵キャラ</button>
                 </div>
                 <div class="zukan-list" id="zukan-content-list"></div>
+                <div id="zukan-detail" class="zukan-detail" style="display: none;">
+                    <div id="zukan-detail-content"></div>
+                    <button class="tab-btn" id="zukan-detail-back-btn">一覧にもどる</button>
+                </div>
                 <button class="btn" id="close-zukan-btn">もどる</button>
             </div>
 

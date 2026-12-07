@@ -5,14 +5,45 @@ const startScreen = document.getElementById('start-screen');
 const zukanScreen = document.getElementById('zukan-screen');
 const gachaScreen = document.getElementById('gacha-screen');
 const gameoverScreen = document.getElementById('gameover-screen');
+const gameWrapper = document.getElementById('game-wrapper');
+const zukanDetail = document.getElementById('zukan-detail');
+const zukanDetailContent = document.getElementById('zukan-detail-content');
 
 const startBtn = document.getElementById('start-btn');
 const restartBtn = document.getElementById('restart-btn');
 const homeBtn = document.getElementById('home-btn');
+const zukanDetailBackBtn = document.getElementById('zukan-detail-back-btn');
+
+function enterGameFullscreen() {
+    gameWrapper.classList.add('game-fullscreen');
+
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(error => {
+            console.warn('全画面表示に切り替えられませんでした。', error);
+        });
+    }
+}
+
+function exitGameFullscreen() {
+    gameWrapper.classList.remove('game-fullscreen');
+
+    if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(error => {
+            console.warn('全画面表示を終了できませんでした。', error);
+        });
+    }
+}
+
+document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) {
+        gameWrapper.classList.remove('game-fullscreen');
+    }
+});
 
 homeBtn.addEventListener('click', () => {
     gameState = 'START';
     updateSkillButtonVisibility();
+    exitGameFullscreen();
 
     clearInterval(timerInterval);
 
@@ -43,6 +74,7 @@ const resultText = document.getElementById('result-text');
 const gachaResult = document.getElementById('gacha-result');
 const charSelectGrid = document.getElementById('char-select-grid');
 const zukanContentList = document.getElementById('zukan-content-list');
+const charSelectHint = document.getElementById('char-select-hint');
 const totalPlayDisplay = document.getElementById('total-play-display');
 const bestScoreDisplay = document.getElementById('best-score-display');
 const bestSurvivalDisplay = document.getElementById('best-survival-display');
@@ -87,46 +119,85 @@ function saveGame() {
 // 味方キャラクター
 const allyCharacters = {
     strawberry: {
+        icon: '🍓',
         name: '🍓 イチゴ',
         desc: '攻撃: 種飛ばし / 防御: ヘタ盾',
         detail: '甘酸っぱい正義の味方。ピンチの時はヘタの盾で鬼を弾き返す！'
     },
     grape: {
+        icon: '🍇',
         name: '🍇 ブドウ',
         desc: 'スキル: 分身バラバラ＆合体',
         detail: '粒がバラバラに分身して鬼を盛大に惑わせるトリッキーなファイター。'
     },
     watermelon: {
+        icon: '🍉',
         name: '🍉 スイカ',
         desc: '攻撃: 種地雷 / 防御: 頑丈な皮',
         detail: '硬い皮と重い体躯が自慢のタンク役。地雷で鬼の足止めをする。'
     },
     banana: {
+        icon: '🍌',
         name: '🍌 バナナ',
         desc: '攻撃: 皮トラップ / 防御: ダッシュ',
         detail: '驚異的な俊足とバナナの皮トラップで鬼を派手に転ばせる。'
     },
     melon: {
+        icon: '🍈',
         name: '🍈 メロン',
         desc: 'スキル: 爆弾網メロンネット',
         detail: '高級感あふれる網目模様のパワー系フルーツ。周囲に種をばらまく。'
     },
     peach: {
+        icon: '🍑',
         name: '🍑 モモ',
         desc: 'スキル: 桃源郷バリア＆回復',
         detail: '優しく包み込むようなオーラで高得点ボーナスをもたらす幸運のモモ。'
     },
     dragon: {
+        icon: '🐉',
         name: '🐉 ドラゴンフルーツ',
         desc: '課金限定キャラクター',
         detail: '特別な課金限定キャラクター。購入機能は準備中。'
     },
     pineapple: {
+        icon: '🍍',
         name: '🍍 パイナップル',
         desc: '課金限定キャラクター',
         detail: '特別な課金限定キャラクター。購入機能は準備中。'
     }
 };
+
+if (
+    !saveData.characterProgress ||
+    typeof saveData.characterProgress !== 'object' ||
+    Array.isArray(saveData.characterProgress)
+) {
+    saveData.characterProgress = {};
+}
+
+function getCharacterProgress(key) {
+    let progress = saveData.characterProgress[key];
+
+    if (!progress || typeof progress !== 'object' || Array.isArray(progress)) {
+        progress = { experience: 0 };
+        saveData.characterProgress[key] = progress;
+    }
+
+    if (!Number.isFinite(progress.experience) || progress.experience < 0) {
+        progress.experience = 0;
+    }
+
+    return progress;
+}
+
+function getCharacterLevel(key) {
+    return Math.floor(getCharacterProgress(key).experience / 100) + 1;
+}
+
+function getCharacterExperienceInLevel(key) {
+    return getCharacterProgress(key).experience % 100;
+}
 
 // キャラクターの解放条件
 const unlockConditions = {
@@ -197,28 +268,38 @@ function getUnlockText(key) {
 // 敵キャラクター
 const enemyCharacters = [
     {
+        icon: '🍴',
         name: '🍴 コックさん鬼',
         desc: 'スピード: 普通 / 脅威度: ★☆☆',
         detail: 'キッチンから脱走したフルーツたちを狙う最初のコック。フォークとナイフが武器。'
     },
     {
+        icon: '🔥',
         name: '🔥 激辛シェフ鬼',
         desc: 'スピード: やや速い / 脅威度: ★★☆',
         detail: '怒ると足が速くなる熱血シェフ。執拗にフルーツを追い回す。'
     },
     {
+        icon: '⭐',
         name: '⭐ 黄金グルメ鬼',
         desc: 'スピード: 高速 / 脅威度: ★★★',
         detail: '制限時間終盤に現れる最凶の鬼。捕まると一瞬で食べられてしまうので要注意。'
     }
 ];
 
-let selectedChar = 'strawberry';
+let selectedChar = null;
 let zukanTab = 'ally';
 
 // キャラクター選択画面
 function updateCharSelect() {
     charSelectGrid.innerHTML = '';
+    startBtn.disabled = !selectedChar;
+
+    if (charSelectHint) {
+        charSelectHint.textContent = selectedChar
+            ? `選択中：${allyCharacters[selectedChar].name}（Lv.${getCharacterLevel(selectedChar)}）`
+            : '使うフルーツを選んでね！';
+    }
 
     Object.keys(allyCharacters).forEach(key => {
         let char = allyCharacters[key];
@@ -232,7 +313,8 @@ function updateCharSelect() {
         card.className = `char-card ${isSelected ? 'selected' : ''} ${!isUnlocked ? 'locked' : ''}`;
 
         card.innerHTML = `
-            <h3>${char.name} ${isUnlocked ? '' : '🔒'}</h3>
+            <span class="char-card-icon">${char.icon}</span>
+            <h3>${char.name} ${isUnlocked ? `Lv.${getCharacterLevel(key)}` : '🔒'}</h3>
             <p>${isUnlocked ? char.desc : conditionText}</p>
             ${!isUnlocked && canUnlock ? '<p style="color:#7bed9f">タップして解放</p>' : ''}
         `;
@@ -272,40 +354,81 @@ updateCharSelect();
 // 図鑑
 function renderZukan() {
     zukanContentList.innerHTML = '';
+    zukanContentList.style.display = 'grid';
+    zukanDetail.style.display = 'none';
 
     if (zukanTab === 'ally') {
         Object.keys(allyCharacters).forEach(key => {
             let char = allyCharacters[key];
             let isUnlocked = saveData.unlocked.includes(key);
 
-            let div = document.createElement('div');
-            div.className = 'zukan-item';
-
-            div.innerHTML = `
-                <h4>${char.name} ${isUnlocked ? '' : '（未解放 🔒）'}</h4>
-                <p><b>能力:</b> ${char.desc}</p>
-                <p><b>解放条件:</b> ${getUnlockText(key)}</p>
-                <p><b>解説:</b> ${isUnlocked ? char.detail : '解放条件を達成すると使用できます。'}</p>
+            let card = document.createElement('button');
+            card.type = 'button';
+            card.className = `zukan-card ${isUnlocked ? '' : 'locked'}`;
+            card.setAttribute('aria-label', `${char.name} ${isUnlocked ? `レベル${getCharacterLevel(key)}` : '未解放'}`);
+            card.innerHTML = `
+                <span class="zukan-card-icon">${char.icon}</span>
+                <span class="zukan-card-name">${char.name.replace(char.icon, '').trim()}</span>
+                <span class="zukan-card-level">${isUnlocked ? `Lv.${getCharacterLevel(key)}` : '未解放'}</span>
             `;
 
-            zukanContentList.appendChild(div);
+            card.addEventListener('click', () => showZukanDetail('ally', key));
+            zukanContentList.appendChild(card);
         });
     } else {
-        enemyCharacters.forEach(enemy => {
-            let div = document.createElement('div');
-            div.className = 'zukan-item';
-            div.style.borderLeftColor = '#e67e22';
-
-            div.innerHTML = `
-                <h4>${enemy.name}</h4>
-                <p><b>特徴:</b> ${enemy.desc}</p>
-                <p><b>解説:</b> ${enemy.detail}</p>
+        enemyCharacters.forEach((enemy, index) => {
+            let card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'zukan-card enemy';
+            card.setAttribute('aria-label', enemy.name);
+            card.innerHTML = `
+                <span class="zukan-card-icon">${enemy.icon}</span>
+                <span class="zukan-card-name">${enemy.name.replace(enemy.icon, '').trim()}</span>
+                <span class="zukan-card-level">敵キャラ</span>
             `;
 
-            zukanContentList.appendChild(div);
+            card.addEventListener('click', () => showZukanDetail('enemy', index));
+            zukanContentList.appendChild(card);
         });
     }
 }
+
+function showZukanDetail(type, key) {
+    zukanContentList.style.display = 'none';
+    zukanDetail.style.display = 'block';
+
+    if (type === 'ally') {
+        const char = allyCharacters[key];
+        const isUnlocked = saveData.unlocked.includes(key);
+        const level = getCharacterLevel(key);
+        const experience = getCharacterExperienceInLevel(key);
+
+        zukanDetailContent.innerHTML = `
+            <div class="zukan-detail-icon">${char.icon}</div>
+            <h3>${char.name}</h3>
+            <p><b>レベル:</b> ${isUnlocked ? `Lv.${level}` : '未解放'}</p>
+            ${isUnlocked ? `
+                <p><b>経験値:</b> ${experience} / 100</p>
+                <progress value="${experience}" max="100"></progress>
+            ` : `<p><b>解放条件:</b> ${getUnlockText(key)}</p>`}
+            <p><b>能力:</b> ${char.desc}</p>
+            <p><b>解説:</b> ${isUnlocked ? char.detail : '解放すると使用できます。'}</p>
+        `;
+    } else {
+        const enemy = enemyCharacters[key];
+        zukanDetailContent.innerHTML = `
+            <div class="zukan-detail-icon">${enemy.icon}</div>
+            <h3>${enemy.name}</h3>
+            <p><b>特徴:</b> ${enemy.desc}</p>
+            <p><b>解説:</b> ${enemy.detail}</p>
+        `;
+    }
+}
+
+zukanDetailBackBtn.addEventListener('click', () => {
+    zukanDetail.style.display = 'none';
+    zukanContentList.style.display = 'grid';
+});
 
 tabAlly.addEventListener('click', () => {
     tabAlly.classList.add('active');
@@ -414,6 +537,8 @@ updateSkillButtonVisibility();
 let gameTime = 0;
 let score = 0;
 let earnedCoins = 0;
+let runExperience = 0;
+let runStartLevel = 1;
 
 let timerInterval = null;
 let keys = {};
@@ -602,8 +727,11 @@ function useSkill() {
 
 // ゲーム開始・再スタート
 startBtn.addEventListener('click', () => {
+    if (!selectedChar) return;
+
     startScreen.style.display = 'none';
     canvas.focus();
+    enterGameFullscreen();
     initGame();
 });
 
@@ -619,6 +747,8 @@ function initGame() {
     gameTime = 0;
     score = 0;
     earnedCoins = 0;
+    runExperience = 0;
+    runStartLevel = getCharacterLevel(selectedChar);
 
     player.x = 400;
     player.y = 250;
@@ -653,6 +783,8 @@ function initGame() {
         if (gameState === 'PLAYING') {
             gameTime++;
             score += 10;
+            getCharacterProgress(selectedChar).experience++;
+            runExperience++;
 
             saveData.totalPlaySeconds++;
             checkTimeUnlocks();
@@ -867,6 +999,10 @@ function gameOver() {
     clearInterval(timerInterval);
 
     saveData.coins += earnedCoins;
+    const characterLevel = getCharacterLevel(selectedChar);
+    const levelUpText = characterLevel > runStartLevel
+        ? `<br>レベルアップ！ Lv.${runStartLevel} → Lv.${characterLevel}`
+        : '';
 
     // 最高スコアを更新
     if (score > saveData.bestScore) {
@@ -883,6 +1019,7 @@ function gameOver() {
     updateCharSelect();
 
     resultText.innerHTML = `
+        ${allyCharacters[selectedChar].name} 経験値: <b>+${runExperience} XP</b>${levelUpText}<br>
         生存時間: <b>${gameTime}</b> 秒<br>
         獲得コイン: <b style="color:#f1c40f">+${earnedCoins}枚</b><br>
         最終スコア: <b>${score}</b> 点

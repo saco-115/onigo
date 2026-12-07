@@ -36,6 +36,18 @@ h1 {
     padding: 0 10px;
 }
 
+#game-wrapper.game-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    padding: 8px;
+    background: #1a1a2e;
+}
+
 .ui-panel {
     display: flex;
     justify-content: space-between;
@@ -65,6 +77,12 @@ h1 {
     background: #2f3542;
     width: 100%;
     aspect-ratio: 16 / 10;
+}
+
+#game-wrapper.game-fullscreen #game-container {
+    flex: 1;
+    min-height: 0;
+    aspect-ratio: auto;
 }
 
 canvas {
@@ -125,6 +143,14 @@ canvas {
     transform: scale(1.05);
 }
 
+.btn:disabled {
+    background: #718093;
+    box-shadow: none;
+    cursor: not-allowed;
+    transform: none;
+    opacity: 0.65;
+}
+
 .btn-gacha {
     background: linear-gradient(135deg, #f1c40f, #e67e22);
     box-shadow: 0 4px 15px rgba(241, 196, 15, 0.4);
@@ -174,6 +200,12 @@ canvas {
     font-size: 0.95rem;
 }
 
+.char-card-icon {
+    display: block;
+    font-size: 1.8rem;
+    line-height: 1.2;
+}
+
 .char-card p {
     font-size: 0.65rem;
     margin: 2px 0 0 0;
@@ -207,34 +239,89 @@ canvas {
 
 .zukan-list {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
     width: 100%;
-    max-width: 450px;
-    max-height: 220px;
+    max-width: 540px;
+    max-height: 55vh;
     overflow-y: auto;
     padding: 4px;
-    text-align: left;
+    text-align: center;
 }
 
-.zukan-item {
+.zukan-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 96px;
     background: rgba(255,255,255,0.08);
+    color: #fff;
+    font: inherit;
     border-radius: 8px;
-    padding: 8px 12px;
+    padding: 8px 4px;
     border-left: 4px solid #ff4757;
+    cursor: pointer;
 }
 
-.zukan-item h4 {
-    margin: 0 0 4px 0;
+.zukan-card.enemy {
+    border-left-color: #e67e22;
+}
+
+.zukan-card.locked {
+    opacity: 0.55;
+}
+
+.zukan-card-icon {
+    font-size: 2rem;
+    line-height: 1.1;
+}
+
+.zukan-card-name {
+    font-weight: bold;
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.zukan-card-level {
     color: #ffa502;
-    font-size: 1rem;
+    font-size: 0.75rem;
 }
 
-.zukan-item p {
-    margin: 0;
-    font-size: 0.75rem;
+.zukan-detail {
+    width: 100%;
+    max-width: 500px;
+    max-height: 55vh;
+    overflow-y: auto;
+    padding: 12px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 10px;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+
+.zukan-detail-icon {
+    font-size: 3rem;
+}
+
+.zukan-detail h3 {
+    color: #ffa502;
+    margin: 4px 0 12px;
+}
+
+.zukan-detail p {
+    margin: 8px 0;
+    font-size: 0.9rem;
     color: #dfe4ea;
     line-height: 1.3;
+}
+
+.zukan-detail progress {
+    width: 100%;
+    height: 14px;
+    accent-color: #ffa502;
 }
 
 #gacha-screen {
