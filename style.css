@@ -303,3 +303,20 @@ canvas {
     justify-content: center;
     flex-wrap: wrap;
 }
+
+/* 図鑑をスマホでもスクロールできるようにする */
+#zukan-screen {
+    justify-content: flex-start;
+    overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+
+.zukan-list {
+    max-height: 45vh;
+    min-height: 0;
+    overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+    flex-shrink: 1;
+}

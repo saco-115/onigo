@@ -12,6 +12,7 @@ const homeBtn = document.getElementById('home-btn');
 
 homeBtn.addEventListener('click', () => {
     gameState = 'START';
+    updateSkillButtonVisibility();
 
     clearInterval(timerInterval);
 
@@ -43,6 +44,8 @@ const gachaResult = document.getElementById('gacha-result');
 const charSelectGrid = document.getElementById('char-select-grid');
 const zukanContentList = document.getElementById('zukan-content-list');
 const totalPlayDisplay = document.getElementById('total-play-display');
+const bestScoreDisplay = document.getElementById('best-score-display');
+const bestSurvivalDisplay = document.getElementById('best-survival-display');
 
 // セーブデータ
 let saveData;
@@ -65,6 +68,17 @@ if (typeof saveData.coins !== 'number') saveData.coins = 50;
 if (!Array.isArray(saveData.unlocked)) saveData.unlocked = ['strawberry'];
 if (!saveData.unlocked.includes('strawberry')) saveData.unlocked.unshift('strawberry');
 if (typeof saveData.totalPlaySeconds !== 'number') saveData.totalPlaySeconds = 0;
+if (typeof saveData.bestScore !== 'number') saveData.bestScore = 0;
+if (typeof saveData.bestSurvivalSeconds !== 'number') {
+    saveData.bestSurvivalSeconds = 0;
+}
+
+function formatPlayTime(seconds) {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+
+    return `${hours}時間${minutes}分`;
+}
 
 function saveGame() {
     localStorage.setItem('fruit_tag_save', JSON.stringify(saveData));
@@ -239,7 +253,17 @@ function updateCharSelect() {
     coinDisplay.textContent = saveData.coins;
 
     if (totalPlayDisplay) {
-        totalPlayDisplay.textContent = Math.floor(saveData.totalPlaySeconds / 60);
+        totalPlayDisplay.textContent =
+            formatPlayTime(saveData.totalPlaySeconds);
+    }
+
+    if (bestScoreDisplay) {
+        bestScoreDisplay.textContent = saveData.bestScore;
+    }
+
+    if (bestSurvivalDisplay) {
+        bestSurvivalDisplay.textContent =
+            formatPlayTime(saveData.bestSurvivalSeconds);
     }
 }
 
@@ -379,6 +403,14 @@ spinGachaBtn.addEventListener('click', () => {
 
 // ゲームの状態
 let gameState = 'START';
+// ゲーム中だけスキルボタンを表示
+function updateSkillButtonVisibility() {
+    mobileSkillBtn.style.display =
+        gameState === 'PLAYING' ? 'flex' : 'none';
+}
+
+// 最初は非表示
+updateSkillButtonVisibility();
 let gameTime = 0;
 let score = 0;
 let earnedCoins = 0;
@@ -583,6 +615,7 @@ restartBtn.addEventListener('click', () => {
 
 function initGame() {
     gameState = 'PLAYING';
+    updateSkillButtonVisibility();
     gameTime = 0;
     score = 0;
     earnedCoins = 0;
@@ -830,9 +863,21 @@ function update() {
 // ゲームオーバー
 function gameOver() {
     gameState = 'GAMEOVER';
+    updateSkillButtonVisibility();
     clearInterval(timerInterval);
 
     saveData.coins += earnedCoins;
+
+    // 最高スコアを更新
+    if (score > saveData.bestScore) {
+        saveData.bestScore = score;
+    }
+
+    // 最高生存時間を更新
+    if (gameTime > saveData.bestSurvivalSeconds) {
+        saveData.bestSurvivalSeconds = gameTime;
+    }
+
     saveGame();
 
     updateCharSelect();

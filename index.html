@@ -15,7 +15,7 @@
         <div class="ui-panel">
             <div class="stat-item">生存時間: <span id="time-display">0</span>秒</div>
             <div class="stat-item">スコア: <span id="score-display">0</span></div>
-            <div class="stat-item">累計: <span id="total-play-display">0</span>分</div>
+        
             <div class="stat-item coin-display">コイン: <span id="coin-display">0</span>枚</div>
             <div class="stat-item">スキル: <span id="skill-cd">OK!</span></div>
         </div>
@@ -27,6 +27,20 @@
                 <h2>フルーツ大脱走！</h2>
                 <p>画面をスライドして移動！下のスキルボタンでいつでも技が発動できるよ！</p>
                 <div class="character-select" id="char-select-grid"></div>
+                <div class="stat-item">
+    ⏱️ 累計プレイ時間：
+    <span id="total-play-display">0時間0分</span>
+</div>
+
+<div class="stat-item">
+    🏆 最高スコア：
+    <span id="best-score-display">0</span>点
+</div>
+
+<div class="stat-item">
+    🍓 最高生存時間：
+    <span id="best-survival-display">0時間0分</span>
+</div>
                 <div class="menu-btns">
                     <button class="btn" id="start-btn">ゲームスタート！</button>
                     <button class="btn btn-gacha" id="open-gacha-btn">🎁 ガチャ (100枚)</button>
