@@ -43,6 +43,7 @@ document.addEventListener('fullscreenchange', () => {
 
 homeBtn.addEventListener('click', () => {
     gameState = 'START';
+    stopBackgroundMusic();
     updateSkillButtonVisibility();
     exitGameFullscreen();
 
@@ -68,6 +69,7 @@ const gameOverZukanBtn = document.getElementById('gameover-zukan-btn');
 const tabAlly = document.getElementById('tab-ally');
 const tabEnemy = document.getElementById('tab-enemy');
 const mobileSkillBtn = document.getElementById('mobile-skill-btn');
+const musicToggleBtn = document.getElementById('music-toggle-btn');
 
 const timeDisplay = document.getElementById('time-display');
 const scoreDisplay = document.getElementById('score-display');
@@ -82,6 +84,89 @@ const totalPlayDisplay = document.getElementById('total-play-display');
 const bestScoreDisplay = document.getElementById('best-score-display');
 const bestSurvivalDisplay = document.getElementById('best-survival-display');
 const difficultySelect = document.getElementById('difficulty-select');
+
+let musicAudioContext = null;
+let musicTimer = null;
+let musicNoteIndex = 0;
+let musicEnabled = true;
+
+const musicMelody = [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 349.23];
+
+function playMusicNote(frequency, startTime, duration, volume) {
+    const oscillator = musicAudioContext.createOscillator();
+    const gain = musicAudioContext.createGain();
+
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(frequency, startTime);
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    oscillator.connect(gain);
+    gain.connect(musicAudioContext.destination);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration);
+}
+
+function playMusicBeat() {
+    const startTime = musicAudioContext.currentTime;
+    playMusicNote(musicMelody[musicNoteIndex % musicMelody.length], startTime, 0.22, 0.035);
+
+    if (musicNoteIndex % 4 === 0) {
+        const bassNotes = [130.81, 146.83, 164.81, 146.83];
+        playMusicNote(bassNotes[Math.floor(musicNoteIndex / 4) % bassNotes.length], startTime, 0.7, 0.018);
+    }
+
+    musicNoteIndex++;
+}
+
+function startBackgroundMusic() {
+    if (!musicEnabled || musicTimer) return;
+
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+        musicToggleBtn.disabled = true;
+        musicToggleBtn.textContent = 'BGM 非対応';
+        console.warn('このブラウザーはWeb Audio APIに対応していません。');
+        return;
+    }
+
+    if (!musicAudioContext) {
+        musicAudioContext = new AudioContextConstructor();
+    }
+
+    musicAudioContext.resume().then(() => {
+        if (!musicEnabled || gameState !== 'PLAYING' || musicTimer) return;
+
+        playMusicBeat();
+        musicTimer = setInterval(playMusicBeat, 250);
+    }).catch(error => {
+        console.warn('BGMを再生できませんでした。', error);
+    });
+}
+
+function stopBackgroundMusic() {
+    if (musicTimer) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+    }
+}
+
+function updateMusicToggle() {
+    musicToggleBtn.textContent = musicEnabled ? '♫ BGM ON' : '♫ BGM OFF';
+    musicToggleBtn.setAttribute('aria-pressed', String(musicEnabled));
+}
+
+musicToggleBtn.addEventListener('click', () => {
+    musicEnabled = !musicEnabled;
+    updateMusicToggle();
+
+    if (musicEnabled && gameState === 'PLAYING') {
+        startBackgroundMusic();
+    } else {
+        stopBackgroundMusic();
+    }
+});
 
 // セーブデータ
 let saveData;
@@ -879,12 +964,14 @@ startBtn.addEventListener('click', () => {
     canvas.focus();
     enterGameFullscreen();
     initGame();
+    startBackgroundMusic();
 });
 
 restartBtn.addEventListener('click', () => {
     gameoverScreen.style.display = 'none';
     canvas.focus();
     initGame();
+    startBackgroundMusic();
 });
 
 function initGame() {
@@ -1145,6 +1232,7 @@ function update() {
 // ゲームオーバー
 function gameOver() {
     gameState = 'GAMEOVER';
+    stopBackgroundMusic();
     updateSkillButtonVisibility();
     clearInterval(timerInterval);
 

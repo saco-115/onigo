@@ -462,6 +462,22 @@ canvas {
     text-align: left;
 }
 
+.music-toggle {
+    padding: 8px 12px;
+    border: 2px solid #718093;
+    border-radius: 20px;
+    background: #2f3542;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.music-toggle[aria-pressed="true"] {
+    border-color: #7bed9f;
+    color: #7bed9f;
+}
+
 .skill-button {
     background: linear-gradient(135deg, #ff4757, #ff6b81);
     color: white;
