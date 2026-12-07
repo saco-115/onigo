@@ -108,6 +108,19 @@ if (typeof saveData.bestScore !== 'number') saveData.bestScore = 0;
 if (typeof saveData.bestSurvivalSeconds !== 'number') {
     saveData.bestSurvivalSeconds = 0;
 }
+if (
+    !saveData.difficultyPlaySeconds ||
+    typeof saveData.difficultyPlaySeconds !== 'object' ||
+    Array.isArray(saveData.difficultyPlaySeconds)
+) {
+    saveData.difficultyPlaySeconds = {};
+}
+if (
+    !Number.isFinite(saveData.difficultyPlaySeconds.normal) ||
+    saveData.difficultyPlaySeconds.normal < 0
+) {
+    saveData.difficultyPlaySeconds.normal = 0;
+}
 
 function formatPlayTime(seconds) {
     const hours = Math.floor(seconds / 3600);
@@ -314,7 +327,8 @@ const enemyCharacters = [
 
 let selectedChar = null;
 let zukanTab = 'ally';
-let selectedDifficulty = 'normal';
+let selectedDifficulty = 'easy';
+const difficultyUnlockSeconds = 5 * 60;
 
 const difficultyModes = {
     easy: {
@@ -344,15 +358,43 @@ const difficultyModes = {
 };
 
 difficultySelect.addEventListener('click', (event) => {
-    const card = event.target.closest('.difficulty-card');
-    if (!card) return;
+    const card = event.target.closest('.difficulty-card:not(:disabled)');
+    if (!card || !difficultyModes[card.dataset.difficulty]) return;
 
     selectedDifficulty = card.dataset.difficulty;
 
-    difficultySelect.querySelectorAll('.difficulty-card').forEach(button => {
-        button.classList.toggle('selected', button === card);
-    });
+    updateDifficultyOptions();
 });
+
+function updateDifficultyOptions() {
+    const isNormalUnlocked = saveData.totalPlaySeconds >= difficultyUnlockSeconds;
+    const isHardUnlocked =
+        saveData.difficultyPlaySeconds.normal >= difficultyUnlockSeconds;
+
+    difficultySelect.querySelectorAll('.difficulty-card').forEach(card => {
+        const difficulty = card.dataset.difficulty;
+        const isUnlocked = difficulty === 'easy' ||
+            (difficulty === 'normal' && isNormalUnlocked) ||
+            (difficulty === 'hard' && isHardUnlocked);
+        const description = card.querySelector('.difficulty-desc');
+
+        card.disabled = !isUnlocked;
+        card.classList.toggle('locked', !isUnlocked);
+        card.classList.toggle('selected', difficulty === selectedDifficulty);
+
+        if (difficulty === 'normal') {
+            description.textContent = isNormalUnlocked
+                ? '標準のボス'
+                : `累計プレイあと${Math.ceil((difficultyUnlockSeconds - saveData.totalPlaySeconds) / 60)}分で解放`;
+        } else if (difficulty === 'hard') {
+            description.textContent = isHardUnlocked
+                ? 'すばやく進化する'
+                : `ふつうであと${Math.ceil((difficultyUnlockSeconds - saveData.difficultyPlaySeconds.normal) / 60)}分プレイ`;
+        }
+    });
+}
+
+updateDifficultyOptions();
 
 // キャラクター選択画面
 function updateCharSelect() {
@@ -892,7 +934,11 @@ function initGame() {
             runExperience++;
 
             saveData.totalPlaySeconds++;
+            if (selectedDifficulty === 'normal') {
+                saveData.difficultyPlaySeconds.normal++;
+            }
             checkTimeUnlocks();
+            updateDifficultyOptions();
 
             if (gameTime % 5 === 0) earnedCoins += 1;
 

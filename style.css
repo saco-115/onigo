@@ -239,6 +239,15 @@ canvas {
     background: rgba(255, 165, 2, 0.2);
 }
 
+.difficulty-card:disabled {
+    cursor: not-allowed;
+}
+
+.difficulty-card.locked {
+    opacity: 0.55;
+    filter: grayscale(0.7);
+}
+
 .difficulty-card[data-difficulty="easy"].selected {
     border-color: #7bed9f;
     background: rgba(46, 213, 115, 0.18);
