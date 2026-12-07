@@ -158,6 +158,24 @@ const allyCharacters = {
         desc: 'スキル: 桃源郷バリア＆回復',
         detail: '優しく包み込むようなオーラで高得点ボーナスをもたらす幸運のモモ。'
     },
+    pear: {
+        icon: '🍐',
+        name: '🍐 ナシ',
+        desc: 'スキル: みずみずしいバリア',
+        detail: 'みずみずしい力で長時間身を守る、さわやかなナシ。'
+    },
+    mango: {
+        icon: '🥭',
+        name: '🥭 マンゴー',
+        desc: 'スキル: トロピカルダッシュ',
+        detail: '南国の勢いで一気に加速する、元気いっぱいのマンゴー。'
+    },
+    blueberry: {
+        icon: '🫐',
+        name: '🫐 ブルーベリー',
+        desc: 'スキル: ベリーショット',
+        detail: 'ブルーベリーの粒を四方に飛ばして鬼を足止めする。'
+    },
     dragon: {
         icon: '🐉',
         name: '🐉 ドラゴンフルーツ',
@@ -211,6 +229,9 @@ const unlockConditions = {
     banana: { type: 'both', coins: 500, seconds: 600 },
     melon: { type: 'both', coins: 1000, seconds: 1200 },
     peach: { type: 'both', coins: 1500, seconds: 1800 },
+    pear: { type: 'coin', coins: 700 },
+    mango: { type: 'both', coins: 1200, seconds: 900 },
+    blueberry: { type: 'both', coins: 1800, seconds: 1800 },
     dragon: { type: 'paid' },
     pineapple: { type: 'paid' }
 };
@@ -776,6 +797,35 @@ function useSkill() {
         player.shieldTimer = 180;
         score += 200;
         player.skillCdTimer = 300;
+
+    } else if (selectedChar === 'pear') {
+        player.isShielding = true;
+        player.shieldTimer = 240;
+        player.skillCdTimer = 300;
+
+    } else if (selectedChar === 'mango') {
+        player.speed = 8;
+
+        setTimeout(() => {
+            player.speed = 4.5;
+        }, 1200);
+
+        player.skillCdTimer = 240;
+
+    } else if (selectedChar === 'blueberry') {
+        for (let i = 0; i < 8; i++) {
+            let angle = (Math.PI * 2 / 8) * i;
+
+            seeds.push({
+                x: player.x,
+                y: player.y,
+                vx: Math.cos(angle) * 6,
+                vy: Math.sin(angle) * 6,
+                radius: 5
+            });
+        }
+
+        player.skillCdTimer = 240;
     }
 }
 
@@ -1214,6 +1264,12 @@ function draw() {
         drawMelon(player.x, player.y, player.radius + 4, player.isShielding);
     } else if (selectedChar === 'peach') {
         drawPeach(player.x, player.y, player.radius + 2, player.isShielding);
+    } else if (selectedChar === 'pear') {
+        drawEmojiCharacter('🍐', player.x, player.y, player.isShielding);
+    } else if (selectedChar === 'mango') {
+        drawEmojiCharacter('🥭', player.x, player.y);
+    } else if (selectedChar === 'blueberry') {
+        drawBlueberry(player.x, player.y, player.radius, player.isShielding);
     } else if (selectedChar === 'dragon') {
         drawEmojiCharacter('🐉', player.x, player.y);
     } else if (selectedChar === 'pineapple') {
@@ -1407,9 +1463,64 @@ function drawPeach(x, y, radius, isShielding) {
     ctx.restore();
 }
 
-// 絵文字キャラクターの描画
-function drawEmojiCharacter(emoji, x, y) {
+function drawBlueberry(x, y, radius, isShielding) {
     ctx.save();
+    ctx.translate(x, y);
+
+    if (isShielding) {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 10, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(52, 152, 219, 0.4)';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#3498db';
+        ctx.stroke();
+    }
+
+    const berries = [
+        { x: -7, y: -7 },
+        { x: 7, y: -7 },
+        { x: -11, y: 7 },
+        { x: 3, y: 7 },
+        { x: 15, y: 7 },
+        { x: -4, y: 19 },
+        { x: 10, y: 19 }
+    ];
+
+    berries.forEach(berry => {
+        ctx.beginPath();
+        ctx.arc(berry.x, berry.y, radius * 0.42, 0, Math.PI * 2);
+        ctx.fillStyle = '#4b4bb7';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#303f9f';
+        ctx.stroke();
+    });
+
+    ctx.fillStyle = '#7bed9f';
+    ctx.beginPath();
+    ctx.moveTo(-2, -15);
+    ctx.lineTo(-11, -23);
+    ctx.lineTo(0, -20);
+    ctx.lineTo(7, -27);
+    ctx.lineTo(6, -16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+}
+
+// 絵文字キャラクターの描画
+function drawEmojiCharacter(emoji, x, y, isShielding = false) {
+    ctx.save();
+    if (isShielding) {
+        ctx.beginPath();
+        ctx.arc(x, y, 30, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(46, 204, 113, 0.4)';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#2ecc71';
+        ctx.stroke();
+    }
     ctx.font = '32px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
