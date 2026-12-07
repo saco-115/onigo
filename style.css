@@ -161,6 +161,48 @@ canvas {
     box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
 }
 
+.btn-help {
+    background: linear-gradient(135deg, #2ecc71, #27ae60);
+    box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
+}
+
+.help-content {
+    width: 100%;
+    max-width: 520px;
+    max-height: 65vh;
+    overflow-y: auto;
+    padding: 4px 12px;
+    text-align: left;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+
+.help-content section {
+    margin-bottom: 12px;
+}
+
+.help-content h3 {
+    margin: 0 0 4px;
+    color: #ffa502;
+    font-size: 1rem;
+}
+
+.help-content p,
+.help-content li {
+    color: #dfe4ea;
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+.help-content p {
+    margin: 0;
+}
+
+.help-content ul {
+    margin: 0;
+    padding-left: 1.4rem;
+}
+
 .character-select {
     display: grid;
     grid-template-columns: repeat(2, 1fr);

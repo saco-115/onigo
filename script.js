@@ -4,6 +4,7 @@ const ctx = canvas.getContext('2d');
 const startScreen = document.getElementById('start-screen');
 const zukanScreen = document.getElementById('zukan-screen');
 const gachaScreen = document.getElementById('gacha-screen');
+const helpScreen = document.getElementById('help-screen');
 const gameoverScreen = document.getElementById('gameover-screen');
 const gameWrapper = document.getElementById('game-wrapper');
 const zukanDetail = document.getElementById('zukan-detail');
@@ -56,6 +57,8 @@ homeBtn.addEventListener('click', () => {
     updateCharSelect();
 });
 const openGachaBtn = document.getElementById('open-gacha-btn');
+const openHelpBtn = document.getElementById('open-help-btn');
+const closeHelpBtn = document.getElementById('close-help-btn');
 const closeGachaBtn = document.getElementById('close-gacha-btn');
 const spinGachaBtn = document.getElementById('spin-gacha-btn');
 const gameOverGachaBtn = document.getElementById('gameover-gacha-btn');
@@ -492,6 +495,17 @@ openZukanBtn.addEventListener('click', () => {
 
 closeZukanBtn.addEventListener('click', () => {
     zukanScreen.style.display = 'none';
+    startScreen.style.display = 'flex';
+    updateCharSelect();
+});
+
+openHelpBtn.addEventListener('click', () => {
+    startScreen.style.display = 'none';
+    helpScreen.style.display = 'flex';
+});
+
+closeHelpBtn.addEventListener('click', () => {
+    helpScreen.style.display = 'none';
     startScreen.style.display = 'flex';
     updateCharSelect();
 });

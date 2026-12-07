@@ -60,7 +60,39 @@
                     <button class="btn" id="start-btn">ゲームスタート！</button>
                     <button class="btn btn-gacha" id="open-gacha-btn">🎁 ガチャ (100枚)</button>
                     <button class="btn btn-zukan" id="open-zukan-btn">📖 図鑑</button>
+                    <button class="btn btn-help" id="open-help-btn">❔ 遊び方</button>
                 </div>
+            </div>
+
+            <div id="help-screen" class="overlay" style="display: none;">
+                <h2>遊び方</h2>
+                <div class="help-content">
+                    <section>
+                        <h3>ゲームの目的</h3>
+                        <p>鬼から逃げながら、できるだけ長く生き残ろう！時間がたつと鬼は速くなるよ。捕まる前にアイテムを集めて、スコアやコインを増やそう。</p>
+                    </section>
+                    <section>
+                        <h3>操作方法</h3>
+                        <ul>
+                            <li>スマホ・タブレット：ゲーム画面をスライドして移動</li>
+                            <li>パソコン：矢印キーまたは W・A・S・D キーで移動</li>
+                            <li>スキル：画面のスキルボタン、または Space キー</li>
+                        </ul>
+                    </section>
+                    <section>
+                        <h3>フルーツとスキル</h3>
+                        <p>ゲーム開始前に使うフルーツを選ぼう。フルーツごとに違うスキルがあり、スキルにはクールダウンがあるよ。アイテムは触れると獲得できるよ。</p>
+                    </section>
+                    <section>
+                        <h3>経験値とレベル</h3>
+                        <p>ゲーム中、生き残った時間1秒ごとに、選んでいるフルーツが1XP獲得。100XPごとにレベルアップするよ。経験値とレベルは自動で保存され、図鑑のキャラクター詳細で確認できるよ。</p>
+                    </section>
+                    <section>
+                        <h3>キャラクターを増やそう</h3>
+                        <p>コインや累計プレイ時間で解放できるフルーツもいるよ。ガチャは100コインで1回引けるよ。</p>
+                    </section>
+                </div>
+                <button class="btn" id="close-help-btn">もどる</button>
             </div>
 
             <div id="zukan-screen" class="overlay">
