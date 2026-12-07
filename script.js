@@ -78,6 +78,7 @@ const charSelectHint = document.getElementById('char-select-hint');
 const totalPlayDisplay = document.getElementById('total-play-display');
 const bestScoreDisplay = document.getElementById('best-score-display');
 const bestSurvivalDisplay = document.getElementById('best-survival-display');
+const difficultySelect = document.getElementById('difficulty-select');
 
 // セーブデータ
 let saveData;
@@ -289,6 +290,45 @@ const enemyCharacters = [
 
 let selectedChar = null;
 let zukanTab = 'ally';
+let selectedDifficulty = 'normal';
+
+const difficultyModes = {
+    easy: {
+        name: 'かんたん',
+        initialSpeed: 1.8,
+        phase2At: 45,
+        phase2Speed: 2.6,
+        phase3At: 90,
+        phase3Speed: 3.4
+    },
+    normal: {
+        name: 'ふつう',
+        initialSpeed: 2.5,
+        phase2At: 30,
+        phase2Speed: 3.5,
+        phase3At: 60,
+        phase3Speed: 4.5
+    },
+    hard: {
+        name: 'むずかしい',
+        initialSpeed: 3.2,
+        phase2At: 20,
+        phase2Speed: 4.2,
+        phase3At: 40,
+        phase3Speed: 5.5
+    }
+};
+
+difficultySelect.addEventListener('click', (event) => {
+    const card = event.target.closest('.difficulty-card');
+    if (!card) return;
+
+    selectedDifficulty = card.dataset.difficulty;
+
+    difficultySelect.querySelectorAll('.difficulty-card').forEach(button => {
+        button.classList.toggle('selected', button === card);
+    });
+});
 
 // キャラクター選択画面
 function updateCharSelect() {
@@ -749,6 +789,7 @@ function initGame() {
     earnedCoins = 0;
     runExperience = 0;
     runStartLevel = getCharacterLevel(selectedChar);
+    const difficulty = difficultyModes[selectedDifficulty];
 
     player.x = 400;
     player.y = 250;
@@ -767,7 +808,7 @@ function initGame() {
     oni.x = 100;
     oni.y = 100;
     oni.stunTimer = 0;
-    oni.speed = 2.5;
+    oni.speed = difficulty.initialSpeed;
     oni.level = 1;
 
     seeds = [];
@@ -802,16 +843,15 @@ function initGame() {
 
             saveGame();
 
-            // 30秒で激辛シェフ鬼に変化
-            if (gameTime >= 30 && oni.level === 1) {
+            // 難易度ごとのボス進化タイミング
+            if (gameTime >= difficulty.phase2At && oni.level === 1) {
                 oni.level = 2;
-                oni.speed = 3.5;
+                oni.speed = difficulty.phase2Speed;
             }
 
-            // 60秒で黄金グルメ鬼に変化
-            if (gameTime >= 60 && oni.level === 2) {
+            if (gameTime >= difficulty.phase3At && oni.level === 2) {
                 oni.level = 3;
-                oni.speed = 4.5;
+                oni.speed = difficulty.phase3Speed;
             }
 
             if (Math.random() < 0.4) {
@@ -1020,6 +1060,7 @@ function gameOver() {
 
     resultText.innerHTML = `
         ${allyCharacters[selectedChar].name} 経験値: <b>+${runExperience} XP</b>${levelUpText}<br>
+        難易度: <b>${difficultyModes[selectedDifficulty].name}</b><br>
         生存時間: <b>${gameTime}</b> 秒<br>
         獲得コイン: <b style="color:#f1c40f">+${earnedCoins}枚</b><br>
         最終スコア: <b>${score}</b> 点
