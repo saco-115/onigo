@@ -89,8 +89,22 @@ let musicAudioContext = null;
 let musicTimer = null;
 let musicNoteIndex = 0;
 let musicEnabled = true;
+let musicMood = 'calm';
 
-const musicMelody = [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 349.23];
+const musicTracks = {
+    calm: {
+        melody: [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 349.23],
+        bass: [130.81, 146.83, 164.81, 146.83],
+        beatMs: 250,
+        noteDuration: 0.22
+    },
+    tense: {
+        melody: [220, 233.08, 261.63, 311.13, 293.66, 261.63, 233.08, 261.63],
+        bass: [110, 116.54, 103.83, 116.54],
+        beatMs: 170,
+        noteDuration: 0.15
+    }
+};
 
 function playMusicNote(frequency, startTime, duration, volume) {
     const oscillator = musicAudioContext.createOscillator();
@@ -110,14 +124,35 @@ function playMusicNote(frequency, startTime, duration, volume) {
 
 function playMusicBeat() {
     const startTime = musicAudioContext.currentTime;
-    playMusicNote(musicMelody[musicNoteIndex % musicMelody.length], startTime, 0.22, 0.035);
+    const track = musicTracks[musicMood];
+    playMusicNote(
+        track.melody[musicNoteIndex % track.melody.length],
+        startTime,
+        track.noteDuration,
+        musicMood === 'tense' ? 0.04 : 0.035
+    );
 
     if (musicNoteIndex % 4 === 0) {
-        const bassNotes = [130.81, 146.83, 164.81, 146.83];
-        playMusicNote(bassNotes[Math.floor(musicNoteIndex / 4) % bassNotes.length], startTime, 0.7, 0.018);
+        const bassNote = track.bass[Math.floor(musicNoteIndex / 4) % track.bass.length];
+        playMusicNote(bassNote, startTime, musicMood === 'tense' ? 0.48 : 0.7, 0.018);
     }
 
     musicNoteIndex++;
+}
+
+function updateBackgroundMusicMood() {
+    const nextMood = oni.level >= 2 ? 'tense' : 'calm';
+    if (musicMood === nextMood) return;
+
+    musicMood = nextMood;
+    musicNoteIndex = 0;
+
+    if (!musicTimer) return;
+
+    clearInterval(musicTimer);
+    musicTimer = null;
+    playMusicBeat();
+    musicTimer = setInterval(playMusicBeat, musicTracks[musicMood].beatMs);
 }
 
 function startBackgroundMusic() {
@@ -139,7 +174,7 @@ function startBackgroundMusic() {
         if (!musicEnabled || gameState !== 'PLAYING' || musicTimer) return;
 
         playMusicBeat();
-        musicTimer = setInterval(playMusicBeat, 250);
+        musicTimer = setInterval(playMusicBeat, musicTracks[musicMood].beatMs);
     }).catch(error => {
         console.warn('BGMを再生できませんでした。', error);
     });
@@ -977,6 +1012,8 @@ restartBtn.addEventListener('click', () => {
 function initGame() {
     gameState = 'PLAYING';
     updateSkillButtonVisibility();
+    musicMood = 'calm';
+    musicNoteIndex = 0;
     gameTime = 0;
     score = 0;
     earnedCoins = 0;
@@ -1050,6 +1087,8 @@ function initGame() {
                 oni.level = 3;
                 oni.speed = difficulty.phase3Speed;
             }
+
+            updateBackgroundMusicMood();
 
             if (Math.random() < 0.4) {
                 spawnItem();
