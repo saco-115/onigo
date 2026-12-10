@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
     <title>フルーツ鬼ごっこ！</title>
-    <link rel="stylesheet" href="style.css?v=level-up-toast-overlay-fix">
+    <link rel="stylesheet" href="style.css?v=difficulty-fruit-selection">
 
 </head>
 <body>
@@ -27,22 +27,31 @@
             <div id="start-screen" class="overlay">
                 <h2>フルーツ大脱走！</h2>
                 <p>画面をスライドして移動！下のスキルボタンでいつでも技が発動できるよ！</p>
-                <p id="char-select-hint">使うフルーツを選んでね！</p>
-                <div class="difficulty-select" id="difficulty-select">
-                    <button class="difficulty-card" data-difficulty="easy">
-                        <span class="difficulty-name">かんたん</span>
-                        <span class="difficulty-desc">ゆっくり進化する</span>
-                    </button>
-                    <button class="difficulty-card selected" data-difficulty="normal">
-                        <span class="difficulty-name">ふつう</span>
-                        <span class="difficulty-desc">標準のボス</span>
-                    </button>
-                    <button class="difficulty-card" data-difficulty="hard">
-                        <span class="difficulty-name">むずかしい</span>
-                        <span class="difficulty-desc">すばやく進化する</span>
-                    </button>
+                <div id="difficulty-step" class="selection-step">
+                    <p class="selection-step-title">難易度を選んでね</p>
+                    <div class="difficulty-select" id="difficulty-select">
+                        <button class="difficulty-card" data-difficulty="easy">
+                            <span class="difficulty-name">かんたん</span>
+                            <span class="difficulty-desc">ゆっくり進化する</span>
+                        </button>
+                        <button class="difficulty-card selected" data-difficulty="normal">
+                            <span class="difficulty-name">ふつう</span>
+                            <span class="difficulty-desc">標準のボス</span>
+                        </button>
+                        <button class="difficulty-card" data-difficulty="hard">
+                            <span class="difficulty-name">むずかしい</span>
+                            <span class="difficulty-desc">すばやく進化する</span>
+                        </button>
+                    </div>
                 </div>
-                <div class="character-select" id="char-select-grid"></div>
+                <div id="character-step" class="selection-step" style="display: none;">
+                    <p id="char-select-hint">使うフルーツを選んでね！</p>
+                    <div class="character-select" id="char-select-grid"></div>
+                    <div class="selection-step-actions">
+                        <button class="btn" id="start-btn">ゲームスタート！</button>
+                        <button class="btn btn-help" id="back-to-difficulty-btn" type="button">難易度を選び直す</button>
+                    </div>
+                </div>
                 <div class="stat-item">
     ⏱️ 累計プレイ時間：
     <span id="total-play-display">0時間0分</span>
@@ -58,7 +67,6 @@
     <span id="best-survival-display">0時間0分</span>
 </div>
                 <div class="menu-btns">
-                    <button class="btn" id="start-btn">ゲームスタート！</button>
                     <button class="btn btn-gacha" id="open-gacha-btn">🎁 ガチャ (100枚)</button>
                     <button class="btn btn-zukan" id="open-zukan-btn">📖 図鑑</button>
                     <button class="btn btn-help" id="open-help-btn">❔ 遊び方</button>
@@ -209,7 +217,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=account-leaderboard"></script>
-    <script src="script.js?v=username-auth-address-fix"></script>
+    <script src="script.js?v=difficulty-fruit-selection"></script>
 
 </body>
 </html>

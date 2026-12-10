@@ -399,6 +399,31 @@ canvas {
     touch-action: pan-y;
 }
 
+.selection-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+.selection-step-title {
+    margin: 4px 0 8px;
+    color: #fff1a8;
+    font-weight: bold;
+}
+
+.selection-step-actions {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 320px;
+}
+
+.selection-step-actions .btn {
+    width: 100%;
+    margin: 4px 0;
+}
+
 .difficulty-select {
     display: grid;
     grid-template-columns: repeat(3, 1fr);

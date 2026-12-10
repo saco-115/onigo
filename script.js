@@ -113,6 +113,9 @@ const totalPlayDisplay = document.getElementById('total-play-display');
 const bestScoreDisplay = document.getElementById('best-score-display');
 const bestSurvivalDisplay = document.getElementById('best-survival-display');
 const difficultySelect = document.getElementById('difficulty-select');
+const difficultyStep = document.getElementById('difficulty-step');
+const characterStep = document.getElementById('character-step');
+const backToDifficultyBtn = document.getElementById('back-to-difficulty-btn');
 
 let musicAudioContext = null;
 let musicTimer = null;
@@ -904,6 +907,13 @@ difficultySelect.addEventListener('click', (event) => {
     selectedDifficulty = card.dataset.difficulty;
 
     updateDifficultyOptions();
+    difficultyStep.style.display = 'none';
+    characterStep.style.display = 'flex';
+});
+
+backToDifficultyBtn.addEventListener('click', () => {
+    characterStep.style.display = 'none';
+    difficultyStep.style.display = 'flex';
 });
 
 function updateDifficultyOptions() {
