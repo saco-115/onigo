@@ -1368,6 +1368,13 @@ mobileSkillBtn.addEventListener('pointerdown', (e) => {
 
 // キーボード操作
 window.addEventListener('keydown', e => {
+    const target = e.target;
+    const isFormField = target instanceof HTMLElement && (
+        target.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+    );
+    if (gameState !== 'PLAYING' || isFormField) return;
+
     if ([
         'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
         'Space', 'KeyW', 'KeyS', 'KeyA', 'KeyD'
