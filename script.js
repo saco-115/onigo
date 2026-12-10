@@ -5,6 +5,7 @@ const startScreen = document.getElementById('start-screen');
 const zukanScreen = document.getElementById('zukan-screen');
 const gachaScreen = document.getElementById('gacha-screen');
 const helpScreen = document.getElementById('help-screen');
+const accountScreen = document.getElementById('account-screen');
 const gameoverScreen = document.getElementById('gameover-screen');
 const gameWrapper = document.getElementById('game-wrapper');
 const zukanDetail = document.getElementById('zukan-detail');
@@ -19,10 +20,25 @@ function enterGameFullscreen() {
     gameWrapper.classList.add('game-fullscreen');
 
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(error => {
+        document.documentElement.requestFullscreen().then(() => {
+            if (screen.orientation && screen.orientation.lock) {
+                screen.orientation.lock('landscape').catch(() => {
+                    // Orientation lock is not supported by every mobile browser.
+                });
+            }
+        }).catch(error => {
             console.warn('全画面表示に切り替えられませんでした。', error);
         });
     }
+}
+
+function makeRunId() {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, character => {
+        const random = Math.random() * 16 | 0;
+        return (character === 'x' ? random : (random & 0x3 | 0x8)).toString(16);
+    });
 }
 
 function exitGameFullscreen() {
@@ -60,6 +76,17 @@ homeBtn.addEventListener('click', () => {
 const openGachaBtn = document.getElementById('open-gacha-btn');
 const openHelpBtn = document.getElementById('open-help-btn');
 const closeHelpBtn = document.getElementById('close-help-btn');
+const openAccountBtn = document.getElementById('open-account-btn');
+const closeAccountBtn = document.getElementById('close-account-btn');
+const accountAuthForm = document.getElementById('account-auth-form');
+const accountLoginBtn = document.getElementById('account-login-btn');
+const accountLogoutBtn = document.getElementById('account-logout-btn');
+const accountMessage = document.getElementById('account-message');
+const accountLoggedIn = document.getElementById('account-logged-in');
+const accountCurrentNickname = document.getElementById('account-current-nickname');
+const leaderboardType = document.getElementById('leaderboard-type');
+const leaderboardList = document.getElementById('leaderboard-list');
+const leaderboardMessage = document.getElementById('leaderboard-message');
 const closeGachaBtn = document.getElementById('close-gacha-btn');
 const spinGachaBtn = document.getElementById('spin-gacha-btn');
 const gameOverGachaBtn = document.getElementById('gameover-gacha-btn');
@@ -77,6 +104,8 @@ const coinDisplay = document.getElementById('coin-display');
 const skillCdDisplay = document.getElementById('skill-cd');
 const resultText = document.getElementById('result-text');
 const gachaResult = document.getElementById('gacha-result');
+const gachaOdds = document.getElementById('gacha-odds');
+const levelUpToast = document.getElementById('level-up-toast');
 const charSelectGrid = document.getElementById('char-select-grid');
 const zukanContentList = document.getElementById('zukan-content-list');
 const charSelectHint = document.getElementById('char-select-hint');
@@ -241,6 +270,24 @@ if (
 ) {
     saveData.difficultyPlaySeconds.normal = 0;
 }
+if (!Number.isSafeInteger(saveData.totalCoinsEarned) || saveData.totalCoinsEarned < 0) {
+    saveData.totalCoinsEarned = 0;
+}
+if (
+    !saveData.bestSurvivalByDifficulty ||
+    typeof saveData.bestSurvivalByDifficulty !== 'object' ||
+    Array.isArray(saveData.bestSurvivalByDifficulty)
+) {
+    saveData.bestSurvivalByDifficulty = {};
+}
+for (const difficulty of ['easy', 'normal', 'hard']) {
+    if (
+        !Number.isSafeInteger(saveData.bestSurvivalByDifficulty[difficulty]) ||
+        saveData.bestSurvivalByDifficulty[difficulty] < 0
+    ) {
+        saveData.bestSurvivalByDifficulty[difficulty] = 0;
+    }
+}
 
 function formatPlayTime(seconds) {
     const hours = Math.floor(seconds / 3600);
@@ -253,59 +300,360 @@ function saveGame() {
     localStorage.setItem('fruit_tag_save', JSON.stringify(saveData));
 }
 
+const supabaseConfig = window.ONIGO_SUPABASE_CONFIG;
+const supabaseClient = window.supabase?.createClient &&
+    supabaseConfig?.url &&
+    supabaseConfig?.anonKey
+    ? window.supabase.createClient(supabaseConfig.url, supabaseConfig.anonKey)
+    : null;
+let authSession = null;
+let runUserId = null;
+let runId = null;
+let flushingPendingRuns = false;
+let importingStatsForUserId = null;
+const pendingRunsStorageKey = 'fruit_tag_pending_runs';
+const importedLocalStatsUserKey = 'fruit_tag_local_stats_owner';
+
+function setAccountMessage(message, isError = false) {
+    accountMessage.textContent = message;
+    accountMessage.classList.toggle('error', isError);
+}
+
+function showLeaderboardMessage(message, isError = false) {
+    leaderboardMessage.textContent = message;
+    leaderboardMessage.classList.toggle('error', isError);
+}
+
+function getPendingRuns() {
+    try {
+        const pending = JSON.parse(localStorage.getItem(pendingRunsStorageKey) || '[]');
+        return Array.isArray(pending) ? pending : [];
+    } catch (error) {
+        console.error('保存済みランキング記録を読み込めませんでした。', error);
+        showLeaderboardMessage('保留中の記録を読み込めませんでした。', true);
+        return null;
+    }
+}
+
+function savePendingRuns(runs) {
+    localStorage.setItem(pendingRunsStorageKey, JSON.stringify(runs));
+}
+
+function updateAccountAuthUI() {
+    const user = authSession?.user;
+    accountAuthForm.style.display = user ? 'none' : 'flex';
+    accountLoggedIn.style.display = user ? 'block' : 'none';
+
+    if (user) {
+        accountCurrentNickname.textContent =
+            user.user_metadata?.nickname || 'プレイヤー';
+        setAccountMessage('プレイ記録はゲームオーバー時にランキングへ送信されます。');
+    } else if (!supabaseClient) {
+        setAccountMessage('ランキングを利用するにはSupabaseの接続設定が必要です。');
+    } else {
+        setAccountMessage('アカウントを作成するか、ログインしてください。');
+    }
+}
+
+async function loadLeaderboard() {
+    leaderboardList.replaceChildren();
+
+    if (!supabaseClient) {
+        showLeaderboardMessage('Supabaseの接続設定後にランキングを表示します。');
+        return;
+    }
+
+    showLeaderboardMessage('ランキングを読み込み中…');
+    const scoreColumn = leaderboardType.value;
+    let data;
+    let error;
+
+    try {
+        ({ data, error } = await supabaseClient
+            .from('leaderboard_stats')
+            .select(`${scoreColumn},profiles(nickname)`)
+            .gt(scoreColumn, 0)
+            .order(scoreColumn, { ascending: false })
+            .limit(20));
+    } catch (requestError) {
+        console.error('ランキングを取得できませんでした。', requestError);
+        showLeaderboardMessage('ランキングを取得できませんでした。通信を確認してください。', true);
+        return;
+    }
+
+    if (error) {
+        console.error('ランキングを取得できませんでした。', error);
+        showLeaderboardMessage('ランキングを取得できませんでした。Supabaseの設定を確認してください。', true);
+        return;
+    }
+
+    if (!data.length) {
+        showLeaderboardMessage('まだランキング記録がありません。');
+        return;
+    }
+
+    for (const [index, entry] of data.entries()) {
+        const item = document.createElement('li');
+        const name = document.createElement('span');
+        const score = document.createElement('strong');
+        const rawNickname = entry.profiles?.nickname;
+        const nickname = typeof rawNickname === 'string' && rawNickname.trim()
+            ? rawNickname.trim()
+            : 'プレイヤー';
+        const value = Number(entry[scoreColumn]);
+
+        name.textContent = nickname;
+        score.textContent = scoreColumn === 'total_play_seconds' ||
+                scoreColumn.startsWith('best_survival_')
+            ? formatPlayTime(value)
+            : `${value.toLocaleString()}枚`;
+        item.setAttribute('aria-label', `${index + 1}位 ${nickname} ${score.textContent}`);
+        item.append(name, score);
+        leaderboardList.appendChild(item);
+    }
+
+    showLeaderboardMessage('');
+}
+
+async function importLocalStats(userId) {
+    if (importingStatsForUserId === userId) return;
+    importingStatsForUserId = userId;
+
+    try {
+        const localStatsOwner = localStorage.getItem(importedLocalStatsUserKey);
+        const shouldImportLocalStats = !localStatsOwner || localStatsOwner === userId;
+        let error;
+        try {
+            ({ error } = await supabaseClient.rpc('import_local_stats', {
+                p_total_coins_earned: shouldImportLocalStats ? saveData.totalCoinsEarned : 0,
+                p_total_play_seconds: shouldImportLocalStats ? saveData.totalPlaySeconds : 0,
+                p_best_survival_easy: shouldImportLocalStats ? saveData.bestSurvivalByDifficulty.easy : 0,
+                p_best_survival_normal: shouldImportLocalStats ? saveData.bestSurvivalByDifficulty.normal : 0,
+                p_best_survival_hard: shouldImportLocalStats ? saveData.bestSurvivalByDifficulty.hard : 0
+            }));
+        } catch (requestError) {
+            console.error('端末内の記録をアカウントへ移行できませんでした。', requestError);
+            setAccountMessage('端末内の記録を同期できませんでした。通信を確認してください。', true);
+            return;
+        }
+
+        if (error) {
+            console.error('端末内の記録をアカウントへ移行できませんでした。', error);
+            setAccountMessage('端末内の記録を同期できませんでした。時間をおいて再度お試しください。', true);
+            return;
+        }
+
+        if (shouldImportLocalStats && !localStatsOwner) {
+            localStorage.setItem(importedLocalStatsUserKey, userId);
+        }
+
+        await flushPendingRuns(userId);
+        await loadLeaderboard();
+    } finally {
+        importingStatsForUserId = null;
+    }
+}
+
+async function flushPendingRuns(userId = authSession?.user?.id) {
+    if (
+        !supabaseClient ||
+        !userId ||
+        authSession?.user?.id !== userId ||
+        flushingPendingRuns
+    ) return;
+
+    flushingPendingRuns = true;
+    const pendingRuns = getPendingRuns();
+    if (!pendingRuns) {
+        flushingPendingRuns = false;
+        return;
+    }
+    const remainingRuns = [];
+
+    try {
+        for (const run of pendingRuns) {
+            if (run.userId !== userId) {
+                remainingRuns.push(run);
+                continue;
+            }
+
+            let error;
+            try {
+                ({ error } = await supabaseClient.rpc('record_game_run', {
+                    p_run_id: run.runId,
+                    p_play_seconds: run.playSeconds,
+                    p_coins_earned: run.coinsEarned,
+                    p_difficulty: run.difficulty,
+                    p_survival_seconds: run.survivalSeconds
+                }));
+            } catch (requestError) {
+                console.error('ゲーム記録を送信できませんでした。', requestError);
+                remainingRuns.push(run, ...pendingRuns.slice(pendingRuns.indexOf(run) + 1));
+                showLeaderboardMessage('ゲーム記録を送信できませんでした。通信を確認して再読み込みしてください。', true);
+                break;
+            }
+
+            if (error) {
+                console.error('ゲーム記録を送信できませんでした。', error);
+                remainingRuns.push(run, ...pendingRuns.slice(pendingRuns.indexOf(run) + 1));
+                showLeaderboardMessage('ゲーム記録を送信できませんでした。通信を確認して再読み込みしてください。', true);
+                break;
+            }
+        }
+
+        savePendingRuns(remainingRuns);
+        if (remainingRuns.length === 0) {
+            await loadLeaderboard();
+        }
+    } finally {
+        flushingPendingRuns = false;
+    }
+}
+
+async function registerAccount(event) {
+    event.preventDefault();
+
+    if (!supabaseClient) {
+        setAccountMessage('Supabaseの接続設定がまだ完了していません。', true);
+        return;
+    }
+
+    const nickname = document.getElementById('account-nickname').value.trim();
+    const email = document.getElementById('account-email').value.trim();
+    const password = document.getElementById('account-password').value;
+    if (!nickname) {
+        setAccountMessage('ランキングに表示するニックネームを入力してください。', true);
+        return;
+    }
+
+    let data;
+    let error;
+    try {
+        ({ data, error } = await supabaseClient.auth.signUp({
+            email,
+            password,
+            options: { data: { nickname } }
+        }));
+    } catch (requestError) {
+        console.error('アカウントを作成できませんでした。', requestError);
+        setAccountMessage('アカウントを作成できませんでした。通信を確認してください。', true);
+        return;
+    }
+
+    if (error) {
+        console.error('アカウントを作成できませんでした。', error);
+        setAccountMessage(error.message, true);
+        return;
+    }
+
+    if (data.session) {
+        authSession = data.session;
+        updateAccountAuthUI();
+        await importLocalStats(data.user.id);
+    } else {
+        setAccountMessage('確認メールを送りました。メール内のリンクから登録を完了してください。');
+    }
+}
+
+async function loginAccount() {
+    if (!supabaseClient) {
+        setAccountMessage('Supabaseの接続設定がまだ完了していません。', true);
+        return;
+    }
+
+    const email = document.getElementById('account-email').value.trim();
+    const password = document.getElementById('account-password').value;
+    if (!email || !password) {
+        setAccountMessage('メールアドレスとパスワードを入力してください。', true);
+        return;
+    }
+
+    let data;
+    let error;
+    try {
+        ({ data, error } = await supabaseClient.auth.signInWithPassword({
+            email,
+            password
+        }));
+    } catch (requestError) {
+        console.error('ログインできませんでした。', requestError);
+        setAccountMessage('ログインできませんでした。通信を確認してください。', true);
+        return;
+    }
+
+    if (error) {
+        console.error('ログインできませんでした。', error);
+        setAccountMessage(error.message, true);
+        return;
+    }
+
+    authSession = data.session;
+    updateAccountAuthUI();
+    await importLocalStats(data.user.id);
+}
+
 // 味方キャラクター
 const allyCharacters = {
     strawberry: {
         icon: '🍓',
         name: '🍓 イチゴ',
+        rarity: 'common',
         desc: '攻撃: 種飛ばし / 防御: ヘタ盾',
         detail: '甘酸っぱい正義の味方。ピンチの時はヘタの盾で鬼を弾き返す！'
     },
     grape: {
         icon: '🍇',
         name: '🍇 ブドウ',
+        rarity: 'common',
         desc: 'スキル: 分身バラバラ＆合体',
         detail: '粒がバラバラに分身して鬼を盛大に惑わせるトリッキーなファイター。'
     },
     watermelon: {
         icon: '🍉',
         name: '🍉 スイカ',
+        rarity: 'rare',
         desc: '攻撃: 種地雷 / 防御: 頑丈な皮',
         detail: '硬い皮と重い体躯が自慢のタンク役。地雷で鬼の足止めをする。'
     },
     banana: {
         icon: '🍌',
         name: '🍌 バナナ',
+        rarity: 'rare',
         desc: '攻撃: 皮トラップ / 防御: ダッシュ',
         detail: '驚異的な俊足とバナナの皮トラップで鬼を派手に転ばせる。'
     },
     melon: {
         icon: '🍈',
         name: '🍈 メロン',
+        rarity: 'superRare',
         desc: 'スキル: 爆弾網メロンネット',
         detail: '高級感あふれる網目模様のパワー系フルーツ。周囲に種をばらまく。'
     },
     peach: {
         icon: '🍑',
         name: '🍑 モモ',
+        rarity: 'superRare',
         desc: 'スキル: 桃源郷バリア＆回復',
         detail: '優しく包み込むようなオーラで高得点ボーナスをもたらす幸運のモモ。'
     },
     pear: {
         icon: '🍐',
         name: '🍐 ナシ',
+        rarity: 'common',
         desc: 'スキル: みずみずしいバリア',
         detail: 'みずみずしい力で長時間身を守る、さわやかなナシ。'
     },
     mango: {
         icon: '🥭',
         name: '🥭 マンゴー',
+        rarity: 'ultraRare',
         desc: 'スキル: トロピカルダッシュ',
         detail: '南国の勢いで一気に加速する、元気いっぱいのマンゴー。'
     },
     blueberry: {
         icon: '🫐',
         name: '🫐 ブルーベリー',
+        rarity: 'ultraRare',
         desc: 'スキル: ベリーショット',
         detail: 'ブルーベリーの粒を四方に飛ばして鬼を足止めする。'
     },
@@ -321,6 +669,13 @@ const allyCharacters = {
         desc: '課金限定キャラクター',
         detail: '特別な課金限定キャラクター。購入機能は準備中。'
     }
+};
+
+const gachaRarities = {
+    common: { name: 'ノーマル', weight: 55 },
+    rare: { name: 'レア', weight: 30 },
+    superRare: { name: 'スーパーレア', weight: 12 },
+    ultraRare: { name: 'ウルトラレア', weight: 3 }
 };
 
 if (
@@ -465,7 +820,7 @@ const difficultyModes = {
         phase2At: 30,
         phase2Speed: 3.5,
         phase3At: 60,
-        phase3Speed: 4.5
+        phase3Speed: 3.8
     },
     hard: {
         name: 'むずかしい',
@@ -473,7 +828,7 @@ const difficultyModes = {
         phase2At: 20,
         phase2Speed: 4.2,
         phase3At: 40,
-        phase3Speed: 5.5
+        phase3Speed: 4.8
     }
 };
 
@@ -693,6 +1048,74 @@ closeHelpBtn.addEventListener('click', () => {
     updateCharSelect();
 });
 
+openAccountBtn.addEventListener('click', () => {
+    startScreen.style.display = 'none';
+    accountScreen.style.display = 'flex';
+    updateAccountAuthUI();
+    loadLeaderboard();
+});
+
+closeAccountBtn.addEventListener('click', () => {
+    accountScreen.style.display = 'none';
+    startScreen.style.display = 'flex';
+    updateCharSelect();
+});
+
+accountAuthForm.addEventListener('submit', registerAccount);
+accountLoginBtn.addEventListener('click', loginAccount);
+leaderboardType.addEventListener('change', loadLeaderboard);
+
+accountLogoutBtn.addEventListener('click', async () => {
+    if (!supabaseClient) return;
+
+    let error;
+    try {
+        ({ error } = await supabaseClient.auth.signOut());
+    } catch (requestError) {
+        console.error('ログアウトできませんでした。', requestError);
+        setAccountMessage('ログアウトできませんでした。通信を確認してください。', true);
+        return;
+    }
+
+    if (error) {
+        console.error('ログアウトできませんでした。', error);
+        setAccountMessage(error.message, true);
+    }
+});
+
+if (supabaseClient) {
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+        authSession = session;
+        updateAccountAuthUI();
+        setTimeout(() => {
+            if (session?.user) {
+                importLocalStats(session.user.id);
+            } else {
+                loadLeaderboard();
+            }
+        }, 0);
+    });
+
+    supabaseClient.auth.getSession().then(({ data, error }) => {
+        if (error) {
+            console.error('ログイン状態を確認できませんでした。', error);
+            setAccountMessage('ログイン状態を確認できませんでした。', true);
+            return;
+        }
+
+        authSession = data.session;
+        updateAccountAuthUI();
+        if (authSession?.user) {
+            importLocalStats(authSession.user.id);
+        }
+    }).catch(error => {
+        console.error('ログイン状態を確認できませんでした。', error);
+        setAccountMessage('ログイン状態を確認できませんでした。通信を確認してください。', true);
+    });
+} else {
+    updateAccountAuthUI();
+}
+
 gameOverZukanBtn.addEventListener('click', () => {
     gameoverScreen.style.display = 'none';
     zukanScreen.style.display = 'flex';
@@ -700,10 +1123,66 @@ gameOverZukanBtn.addEventListener('click', () => {
 });
 
 // ガチャ画面
+function getLockedGachaKeys() {
+    return Object.keys(allyCharacters).filter(key =>
+        unlockConditions[key]?.type !== 'paid' &&
+        !saveData.unlocked.includes(key)
+    );
+}
+
+function getGachaOdds(lockedKeys) {
+    const availableRarities = Object.keys(gachaRarities).filter(rarity =>
+        lockedKeys.some(key => allyCharacters[key].rarity === rarity)
+    );
+    const totalWeight = availableRarities.reduce(
+        (total, rarity) => total + gachaRarities[rarity].weight,
+        0
+    );
+
+    return Object.fromEntries(
+        Object.keys(gachaRarities).map(rarity => [
+            rarity,
+            availableRarities.includes(rarity)
+                ? gachaRarities[rarity].weight / totalWeight
+                : 0
+        ])
+    );
+}
+
+function updateGachaOdds() {
+    const lockedKeys = getLockedGachaKeys();
+    if (lockedKeys.length === 0) {
+        gachaOdds.textContent = '未所持キャラはいません';
+        return;
+    }
+
+    const odds = getGachaOdds(lockedKeys);
+    gachaOdds.textContent = Object.entries(gachaRarities)
+        .filter(([rarity]) => odds[rarity] > 0)
+        .map(([rarity, settings]) => `${settings.name} ${Math.round(odds[rarity] * 100)}%`)
+        .join(' ／ ');
+}
+
+function drawGachaCharacter(lockedKeys) {
+    const odds = getGachaOdds(lockedKeys);
+    let cumulativeProbability = 0;
+    const rarityRoll = Math.random();
+    const selectedRarity = Object.keys(gachaRarities).find(rarity => {
+        cumulativeProbability += odds[rarity];
+        return rarityRoll < cumulativeProbability;
+    }) || Object.keys(gachaRarities).find(rarity => odds[rarity] > 0);
+    const candidates = lockedKeys.filter(
+        key => allyCharacters[key].rarity === selectedRarity
+    );
+
+    return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
 openGachaBtn.addEventListener('click', () => {
     startScreen.style.display = 'none';
     gachaScreen.style.display = 'flex';
     gachaResult.textContent = '何が出るかな…？';
+    updateGachaOdds();
 });
 
 closeGachaBtn.addEventListener('click', () => {
@@ -716,6 +1195,7 @@ gameOverGachaBtn.addEventListener('click', () => {
     gameoverScreen.style.display = 'none';
     gachaScreen.style.display = 'flex';
     gachaResult.textContent = '何が出るかな…？';
+    updateGachaOdds();
 });
 
 // ガチャ処理
@@ -731,33 +1211,25 @@ spinGachaBtn.addEventListener('click', () => {
 
     coinDisplay.textContent = saveData.coins;
 
-    // 課金限定キャラはガチャから出ない
-    let allKeys = Object.keys(allyCharacters).filter(
-        k => unlockConditions[k].type !== 'paid'
-    );
-
-    let lockedKeys = allKeys.filter(
-        k => !saveData.unlocked.includes(k)
-    );
-
-    let gotKey;
+    const lockedKeys = getLockedGachaKeys();
 
     if (lockedKeys.length > 0) {
-        gotKey = lockedKeys[Math.floor(Math.random() * lockedKeys.length)];
+        const gotKey = drawGachaCharacter(lockedKeys);
 
         saveData.unlocked.push(gotKey);
         saveGame();
 
-        gachaResult.innerHTML =
-            `🎉 新キャラ【 ${allyCharacters[gotKey].name} 】GET! 🎉`;
+        gachaResult.textContent =
+            `🎉 新キャラ【${gachaRarities[allyCharacters[gotKey].rarity].name}】${allyCharacters[gotKey].name} GET! 🎉`;
     } else {
         saveData.coins += 150;
         saveGame();
 
-        gachaResult.innerHTML =
+        gachaResult.textContent =
             '⭐ 全部所持済み！ボーナスで150コイン返却！';
     }
 
+    updateGachaOdds();
     updateCharSelect();
 });
 
@@ -776,6 +1248,20 @@ let score = 0;
 let earnedCoins = 0;
 let runExperience = 0;
 let runStartLevel = 1;
+
+function showLevelUpAnimation(previousLevel, currentLevel) {
+    levelUpToast.textContent =
+        `🎉 レベルアップ！ Lv.${previousLevel} → Lv.${currentLevel} 🎉`;
+    levelUpToast.classList.remove('show');
+    void levelUpToast.offsetWidth;
+    levelUpToast.classList.add('show');
+}
+
+levelUpToast.addEventListener('animationend', event => {
+    if (event.animationName === 'level-up-celebration') {
+        levelUpToast.classList.remove('show');
+    }
+});
 
 let timerInterval = null;
 let keys = {};
@@ -1019,6 +1505,10 @@ function initGame() {
     earnedCoins = 0;
     runExperience = 0;
     runStartLevel = getCharacterLevel(selectedChar);
+    levelUpToast.classList.remove('show');
+    levelUpToast.textContent = '';
+    runUserId = authSession?.user?.id || null;
+    runId = makeRunId();
     const difficulty = difficultyModes[selectedDifficulty];
 
     player.x = 400;
@@ -1054,8 +1544,13 @@ function initGame() {
         if (gameState === 'PLAYING') {
             gameTime++;
             score += 10;
+            const previousLevel = getCharacterLevel(selectedChar);
             getCharacterProgress(selectedChar).experience++;
             runExperience++;
+            const currentLevel = getCharacterLevel(selectedChar);
+            if (currentLevel > previousLevel) {
+                showLevelUpAnimation(previousLevel, currentLevel);
+            }
 
             saveData.totalPlaySeconds++;
             if (selectedDifficulty === 'normal') {
@@ -1276,6 +1771,11 @@ function gameOver() {
     clearInterval(timerInterval);
 
     saveData.coins += earnedCoins;
+    saveData.totalCoinsEarned += earnedCoins;
+    saveData.bestSurvivalByDifficulty[selectedDifficulty] = Math.max(
+        saveData.bestSurvivalByDifficulty[selectedDifficulty],
+        gameTime
+    );
     const characterLevel = getCharacterLevel(selectedChar);
     const levelUpText = characterLevel > runStartLevel
         ? `<br>レベルアップ！ Lv.${runStartLevel} → Lv.${characterLevel}`
@@ -1292,6 +1792,21 @@ function gameOver() {
     }
 
     saveGame();
+    if (runUserId && runId) {
+        const pendingRuns = getPendingRuns();
+        if (pendingRuns) {
+            pendingRuns.push({
+                userId: runUserId,
+                runId,
+                playSeconds: gameTime,
+                coinsEarned: earnedCoins,
+                difficulty: selectedDifficulty,
+                survivalSeconds: gameTime
+            });
+            savePendingRuns(pendingRuns);
+            flushPendingRuns(runUserId);
+        }
+    }
 
     updateCharSelect();
 

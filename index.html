@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
     <title>フルーツ鬼ごっこ！</title>
-    <link rel="stylesheet" href="style.css?v=difficulty-unlocks">
+    <link rel="stylesheet" href="style.css?v=rarity-level-up">
 
 </head>
 <body>
@@ -22,6 +22,7 @@
 
         <div id="game-container">
             <canvas id="gameCanvas" width="800" height="500" tabindex="1"></canvas>
+            <div id="level-up-toast" class="level-up-toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
             <div id="start-screen" class="overlay">
                 <h2>フルーツ大脱走！</h2>
@@ -61,7 +62,54 @@
                     <button class="btn btn-gacha" id="open-gacha-btn">🎁 ガチャ (100枚)</button>
                     <button class="btn btn-zukan" id="open-zukan-btn">📖 図鑑</button>
                     <button class="btn btn-help" id="open-help-btn">❔ 遊び方</button>
+                    <button class="btn btn-account" id="open-account-btn">👤 アカウント・ランキング</button>
                 </div>
+            </div>
+
+            <div id="account-screen" class="overlay account-screen" style="display: none;">
+                <h2>アカウント・ランキング</h2>
+                <div class="account-content">
+                    <p class="privacy-note">ランキングにはニックネームと記録だけが表示されます。メールアドレスは公開されません。</p>
+                    <p id="account-message" class="account-message" role="status" aria-live="polite"></p>
+                    <form id="account-auth-form" class="account-auth-form">
+                        <label>
+                            ニックネーム（ランキング表示用）
+                            <input id="account-nickname" name="nickname" type="text" maxlength="20" autocomplete="nickname" required>
+                        </label>
+                        <label>
+                            メールアドレス
+                            <input id="account-email" name="email" type="email" autocomplete="email" required>
+                        </label>
+                        <label>
+                            パスワード（8文字以上）
+                            <input id="account-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+                        </label>
+                        <div class="account-actions">
+                            <button class="btn" id="account-signup-btn" type="submit">新規登録</button>
+                            <button class="btn btn-zukan" id="account-login-btn" type="button">ログイン</button>
+                        </div>
+                    </form>
+                    <div id="account-logged-in" class="account-logged-in" style="display: none;">
+                        <p>ログイン中：<strong id="account-current-nickname"></strong></p>
+                        <button class="tab-btn" id="account-logout-btn" type="button">ログアウト</button>
+                    </div>
+                    <section class="leaderboard-section">
+                        <h3>みんなのランキング</h3>
+                        <label class="leaderboard-filter">
+                            ランキングの種類
+                            <select id="leaderboard-type">
+                                <option value="total_coins_earned">累計獲得コイン</option>
+                                <option value="total_play_seconds">累計プレイ時間</option>
+                                <option value="best_survival_easy">最長生存（かんたん）</option>
+                                <option value="best_survival_normal">最長生存（ふつう）</option>
+                                <option value="best_survival_hard">最長生存（むずかしい）</option>
+                            </select>
+                        </label>
+                        <ol id="leaderboard-list" class="leaderboard-list"></ol>
+                        <p id="leaderboard-message" class="leaderboard-message" role="status"></p>
+                    </section>
+                </div>
+                <button class="btn" id="close-account-btn" type="button">もどる</button>
             </div>
 
             <div id="help-screen" class="overlay" style="display: none;">
@@ -89,11 +137,15 @@
                     </section>
                     <section>
                         <h3>キャラクターを増やそう</h3>
-                        <p>コインや累計プレイ時間で解放できるフルーツもいるよ。ガチャは100コインで1回引けるよ。</p>
+                        <p>コインや累計プレイ時間で解放できるフルーツもいるよ。ガチャは100コインで1回引けて、レア度ごとに出やすさが違うよ。提供割合はガチャ画面で確認できるよ。</p>
                     </section>
                     <section>
                         <h3>難易度を解放しよう</h3>
                         <p>最初は「かんたん」だけ選べるよ。累計5分プレイすると「ふつう」が解放。さらに「ふつう」で5分プレイすると「むずかしい」が解放されるよ。</p>
+                    </section>
+                    <section>
+                        <h3>アカウントとランキング</h3>
+                        <p>アカウントにログインすると、累計獲得コイン・累計プレイ時間・難易度別の最長生存時間がランキングに記録されるよ。ランキングにはニックネームが公開されるよ。</p>
                     </section>
                 </div>
                 <button class="btn" id="close-help-btn">もどる</button>
@@ -118,6 +170,9 @@
                 <div class="gacha-box">
                     <p>1回 100コインで新しいフルーツをゲット！</p>
                     <div id="gacha-result">何が出るかな…？</div>
+                    <p class="gacha-odds-label">未所持キャラの提供割合</p>
+                    <div id="gacha-odds" class="gacha-odds" aria-live="polite"></div>
+                    <p class="gacha-odds-note">未所持キャラがいないレア度の確率は、残りのレア度に再配分されます。</p>
                 </div>
                 <button class="btn btn-gacha" id="spin-gacha-btn">ガチャをまわす！</button>
                 <button class="btn" id="close-gacha-btn">もどる</button>
@@ -149,9 +204,16 @@
                 スキル<br>[ ⚡ ]
             </button>
         </div>
+        <div class="rotate-screen-hint" id="rotate-screen-hint">
+            <span class="rotate-icon">📱 ↻</span>
+            <strong>スマートフォンを横向きにしてください</strong>
+            <span>横画面でゲームをプレイできます</span>
+        </div>
     </div>
 
-    <script src="script.js?v=difficulty-unlocks"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js?v=account-leaderboard"></script>
+    <script src="script.js?v=rarity-level-up"></script>
 
 </body>
 </html>
