@@ -2,7 +2,7 @@
 
 ## Shared account and leaderboards
 
-The shared account and leaderboard feature uses Supabase Auth and Postgres. Players register with a unique username and password; they do not enter an email address. The app derives a non-deliverable email alias internally for Supabase Auth.
+The shared account and leaderboard feature uses Supabase Auth and Postgres. Players register with a unique username and password; they do not enter a real email address. The app derives a private synthetic email alias from the username for Supabase Auth.
 
 1. Create a Supabase project and run [`supabase-schema.sql`](./supabase-schema.sql) in its SQL Editor. If you already ran an older version, run this updated file again to add username checks.
 2. In Authentication settings, enable the Email provider and disable email confirmations. Users cannot recover a forgotten password, so tell them to keep it safe.

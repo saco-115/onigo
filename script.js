@@ -521,8 +521,9 @@ async function getAuthEmailForUsername(username) {
     const usernameHash = Array.from(new Uint8Array(digest), byte =>
         byte.toString(16).padStart(2, '0')
     ).join('');
+    const authDomain = new URL(supabaseConfig.url).hostname;
 
-    return `${usernameHash}@accounts.onigo.invalid`;
+    return `${usernameHash.slice(0, 48)}@${authDomain}`;
 }
 
 async function registerAccount(event) {
