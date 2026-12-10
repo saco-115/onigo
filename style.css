@@ -551,6 +551,31 @@ canvas {
     justify-content: center;
 }
 
+.ranking-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    max-width: 540px;
+    margin-bottom: 10px;
+    color: #dfe4ea;
+    font-size: 0.8rem;
+}
+
+.ranking-filter select {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid #718093;
+    border-radius: 6px;
+    background: #2f3542;
+    color: #fff;
+    font: inherit;
+    user-select: text;
+    -webkit-user-select: text;
+    touch-action: manipulation;
+}
+
 .tab-btn {
     background: #2f3542;
     color: #fff;
@@ -627,31 +652,14 @@ canvas {
     white-space: nowrap;
 }
 
-.ranking-summary {
-    background: linear-gradient(135deg, rgba(155,89,182,0.35), rgba(142,68,173,0.18));
-    border: 2px solid #9b59b6;
-    border-radius: 12px;
-    padding: 14px;
-    text-align: center;
-}
-
-.ranking-summary-label {
-    display: block;
+.ranking-message {
+    margin: 6px 0;
     color: #dfe4ea;
-    font-size: 0.85rem;
-}
-
-.ranking-summary-value {
-    display: block;
-    color: #ffa502;
-    font-size: 2rem;
-    font-weight: bold;
-    margin: 4px 0;
-}
-
-.ranking-summary-detail {
-    color: #ced6e0;
     font-size: 0.8rem;
+}
+
+.ranking-message.error {
+    color: #ff6b81;
 }
 
 .zukan-card {

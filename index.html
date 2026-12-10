@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
     <title>フルーツ鬼ごっこ！</title>
-    <link rel="stylesheet" href="style.css?v=fruit-level-ranking">
+    <link rel="stylesheet" href="style.css?v=player-fruit-level-ranking">
 
 </head>
 <body>
@@ -153,7 +153,7 @@
                     </section>
                     <section>
                         <h3>アカウントとランキング</h3>
-                        <p>登録前に端末へ保存されたコインやプレイ時間もランキングに引き継がれるよ。アカウントにログインすると、コイン・累計プレイ時間・難易度別の最長生存時間がランキングに記録されるよ。ランキングにはユーザー名が公開されるよ。</p>
+                        <p>登録前に端末へ保存されたコイン・プレイ時間・フルーツレベルもランキングに引き継がれるよ。アカウントにログインすると、コイン・累計プレイ時間・難易度別の最長生存時間・フルーツレベルがランキングに記録されるよ。ランキングにはユーザー名が公開されるよ。</p>
                     </section>
                 </div>
                 <button class="btn" id="close-help-btn">もどる</button>
@@ -174,12 +174,17 @@
             </div>
 
             <div id="ranking-screen" class="overlay" style="display: none;">
-                <h2>フルーツランキング</h2>
+                <h2>プレイヤーランキング</h2>
                 <div class="ranking-tabs">
-                    <button class="tab-btn active" id="tab-ranking-fruit">フルーツ別レベル</button>
+                    <button class="tab-btn active" id="tab-ranking-fruit">フルーツ別</button>
                     <button class="tab-btn" id="tab-ranking-total">レベル合計</button>
                 </div>
+                <label class="ranking-filter" id="ranking-fruit-filter">
+                    フルーツ
+                    <select id="ranking-fruit-select"></select>
+                </label>
                 <div class="ranking-list" id="ranking-content-list"></div>
+                <p id="ranking-message" class="ranking-message" role="status"></p>
                 <button class="btn" id="close-ranking-btn">もどる</button>
             </div>
 
@@ -232,7 +237,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=account-leaderboard"></script>
-    <script src="script.js?v=leaderboard-best-score"></script>
+    <script src="script.js?v=player-fruit-level-ranking"></script>
 
 </body>
 </html>

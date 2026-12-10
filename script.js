@@ -102,6 +102,8 @@ const tabAlly = document.getElementById('tab-ally');
 const tabEnemy = document.getElementById('tab-enemy');
 const tabRankingFruit = document.getElementById('tab-ranking-fruit');
 const tabRankingTotal = document.getElementById('tab-ranking-total');
+const rankingFruitFilter = document.getElementById('ranking-fruit-filter');
+const rankingFruitSelect = document.getElementById('ranking-fruit-select');
 const mobileSkillBtn = document.getElementById('mobile-skill-btn');
 const musicToggleBtn = document.getElementById('music-toggle-btn');
 
@@ -116,6 +118,7 @@ const levelUpToast = document.getElementById('level-up-toast');
 const charSelectGrid = document.getElementById('char-select-grid');
 const zukanContentList = document.getElementById('zukan-content-list');
 const rankingContentList = document.getElementById('ranking-content-list');
+const rankingMessage = document.getElementById('ranking-message');
 const charSelectHint = document.getElementById('char-select-hint');
 const totalPlayDisplay = document.getElementById('total-play-display');
 const bestScoreDisplay = document.getElementById('best-score-display');
@@ -365,6 +368,11 @@ function showLeaderboardMessage(message, isError = false) {
     leaderboardMessage.classList.toggle('error', isError);
 }
 
+function showRankingMessage(message, isError = false) {
+    rankingMessage.textContent = message;
+    rankingMessage.classList.toggle('error', isError);
+}
+
 function getPendingRuns() {
     try {
         const pending = JSON.parse(localStorage.getItem(pendingRunsStorageKey) || '[]');
@@ -428,7 +436,7 @@ async function loadLeaderboard() {
         return;
     }
 
-    if (!data.length) {
+    if (!Array.isArray(data) || data.length === 0) {
         showLeaderboardMessage('まだランキング記録がありません。');
         return;
     }
@@ -479,6 +487,7 @@ async function importLocalStats(userId) {
                     p_best_survival_easy: saveData.bestSurvivalByDifficulty.easy,
                     p_best_survival_normal: saveData.bestSurvivalByDifficulty.normal,
                     p_best_survival_hard: saveData.bestSurvivalByDifficulty.hard,
+                    p_character_levels: getCharacterLevelsForRanking(),
                     p_best_score: saveData.bestScore
                 }));
             } catch (requestError) {
@@ -541,6 +550,8 @@ async function flushPendingRuns(userId = authSession?.user?.id) {
                     p_coins_earned: run.coinsEarned,
                     p_difficulty: run.difficulty,
                     p_survival_seconds: run.survivalSeconds,
+                    p_character_key: run.characterKey || null,
+                    p_character_level: run.characterLevel ?? null,
                     p_score: Number.isSafeInteger(run.score) ? run.score : 0
                 }));
             } catch (requestError) {
@@ -830,6 +841,13 @@ function getCharacterExperienceInLevel(key) {
     return getCharacterProgress(key).experience % 100;
 }
 
+function getCharacterLevelsForRanking() {
+    return Object.keys(allyCharacters).reduce((levels, key) => {
+        levels[key] = getCharacterLevel(key);
+        return levels;
+    }, {});
+}
+
 // キャラクターの解放条件
 const unlockConditions = {
     strawberry: { type: 'free' },
@@ -924,6 +942,7 @@ const enemyCharacters = [
 let selectedChar = null;
 let zukanTab = 'ally';
 let rankingTab = 'fruit';
+let rankingFruitKey = 'strawberry';
 let selectedDifficulty = 'easy';
 const difficultyUnlockSeconds = 5 * 60;
 let difficultyUnlockState = null;
@@ -1146,81 +1165,79 @@ function showZukanDetail(type, key) {
     }
 }
 
-function getTotalCharacterLevel() {
-    return Object.keys(allyCharacters)
-        .filter(key => saveData.unlocked.includes(key))
-        .reduce((total, key) => total + getCharacterLevel(key), 0);
-}
+async function loadRankingLeaderboard() {
+    rankingContentList.replaceChildren();
 
-function getTotalCharacterExperience() {
-    return Object.keys(allyCharacters)
-        .filter(key => saveData.unlocked.includes(key))
-        .reduce((total, key) =>
-            total + getCharacterProgress(key).experience, 0);
-}
-
-function renderRanking() {
-    rankingContentList.innerHTML = '';
-
-    if (rankingTab === 'fruit') {
-        const rankedCharacters = Object.keys(allyCharacters)
-            .filter(key => saveData.unlocked.includes(key))
-            .sort((a, b) => {
-                const levelDifference =
-                    getCharacterLevel(b) - getCharacterLevel(a);
-
-                if (levelDifference !== 0) return levelDifference;
-
-                return allyCharacters[a].name.localeCompare(
-                    allyCharacters[b].name,
-                    'ja'
-                );
-            });
-
-        rankedCharacters.forEach((key, index) => {
-            const character = allyCharacters[key];
-            const card = document.createElement('div');
-
-            card.className = 'ranking-card';
-            card.innerHTML = `
-                <span class="ranking-position">${index + 1}位</span>
-                <span class="ranking-icon">${character.icon}</span>
-                <span class="ranking-name">${character.name.replace(character.icon, '').trim()}</span>
-                <span class="ranking-level">Lv.${getCharacterLevel(key)}</span>
-            `;
-            rankingContentList.appendChild(card);
-        });
+    if (!supabaseClient) {
+        showRankingMessage('Supabaseの接続設定後にランキングを表示します。');
         return;
     }
 
-    const totalLevel = getTotalCharacterLevel();
-    const totalExperience = getTotalCharacterExperience();
-    const summary = document.createElement('div');
+    showRankingMessage('ランキングを読み込み中…');
+    let data;
+    let error;
 
-    summary.className = 'ranking-summary';
-    summary.innerHTML = `
-        <span class="ranking-summary-label">フルーツレベル合計</span>
-        <span class="ranking-summary-value">${totalLevel}</span>
-        <span class="ranking-summary-detail">累計経験値 ${totalExperience} XP</span>
-    `;
-    rankingContentList.appendChild(summary);
+    try {
+        if (rankingTab === 'fruit') {
+            ({ data, error } = await supabaseClient.rpc(
+                'get_character_level_leaderboard',
+                { p_character_key: rankingFruitKey }
+            ));
+        } else {
+            ({ data, error } = await supabaseClient.rpc(
+                'get_total_level_leaderboard'
+            ));
+        }
+    } catch (requestError) {
+        console.error('プレイヤーランキングを取得できませんでした。', requestError);
+        showRankingMessage('ランキングを取得できませんでした。通信を確認してください。', true);
+        return;
+    }
 
-    Object.keys(allyCharacters)
-        .filter(key => saveData.unlocked.includes(key))
-        .sort((a, b) => getCharacterLevel(b) - getCharacterLevel(a))
-        .forEach((key, index) => {
-            const character = allyCharacters[key];
-            const card = document.createElement('div');
+    if (error) {
+        console.error('プレイヤーランキングを取得できませんでした。', error);
+        showRankingMessage('ランキングを取得できませんでした。設定を確認してください。', true);
+        return;
+    }
 
-            card.className = 'ranking-card';
-            card.innerHTML = `
-                <span class="ranking-position">${index + 1}位</span>
-                <span class="ranking-icon">${character.icon}</span>
-                <span class="ranking-name">${character.name.replace(character.icon, '').trim()}</span>
-                <span class="ranking-level">Lv.${getCharacterLevel(key)}</span>
-            `;
-            rankingContentList.appendChild(card);
-        });
+    if (!data.length) {
+        showRankingMessage('まだランキング記録がありません。');
+        return;
+    }
+
+    for (const [index, entry] of data.entries()) {
+        const card = document.createElement('div');
+        const position = document.createElement('span');
+        const icon = document.createElement('span');
+        const name = document.createElement('span');
+        const level = document.createElement('span');
+        const nickname = typeof entry.nickname === 'string' &&
+            entry.nickname.trim()
+            ? entry.nickname.trim()
+            : 'プレイヤー';
+        const value = Number(
+            rankingTab === 'fruit'
+                ? entry.character_level
+                : entry.total_level
+        );
+
+        card.className = 'ranking-card';
+        position.className = 'ranking-position';
+        icon.className = 'ranking-icon';
+        name.className = 'ranking-name';
+        level.className = 'ranking-level';
+        position.textContent = `${index + 1}位`;
+        icon.textContent = rankingTab === 'fruit'
+            ? allyCharacters[rankingFruitKey].icon
+            : '👤';
+        name.textContent = nickname;
+        level.textContent = `Lv.${value}`;
+
+        card.append(position, icon, name, level);
+        rankingContentList.appendChild(card);
+    }
+
+    showRankingMessage('');
 }
 
 zukanDetailBackBtn.addEventListener('click', () => {
@@ -1342,7 +1359,7 @@ gameOverZukanBtn.addEventListener('click', () => {
 openRankingBtn.addEventListener('click', () => {
     startScreen.style.display = 'none';
     rankingScreen.style.display = 'flex';
-    renderRanking();
+    loadRankingLeaderboard();
 });
 
 closeRankingBtn.addEventListener('click', () => {
@@ -1354,22 +1371,45 @@ closeRankingBtn.addEventListener('click', () => {
 gameOverRankingBtn.addEventListener('click', () => {
     gameoverScreen.style.display = 'none';
     rankingScreen.style.display = 'flex';
-    renderRanking();
+    loadRankingLeaderboard();
 });
+
+function populateRankingFruitSelect() {
+    rankingFruitSelect.replaceChildren();
+
+    Object.keys(allyCharacters).forEach(key => {
+        const option = document.createElement('option');
+        option.value = key;
+        option.textContent =
+            `${allyCharacters[key].icon} ${allyCharacters[key].name.replace(allyCharacters[key].icon, '').trim()}`;
+        rankingFruitSelect.appendChild(option);
+    });
+
+    rankingFruitSelect.value = rankingFruitKey;
+}
 
 tabRankingFruit.addEventListener('click', () => {
     rankingTab = 'fruit';
     tabRankingFruit.classList.add('active');
     tabRankingTotal.classList.remove('active');
-    renderRanking();
+    rankingFruitFilter.style.display = 'flex';
+    loadRankingLeaderboard();
 });
 
 tabRankingTotal.addEventListener('click', () => {
     rankingTab = 'total';
     tabRankingTotal.classList.add('active');
     tabRankingFruit.classList.remove('active');
-    renderRanking();
+    rankingFruitFilter.style.display = 'none';
+    loadRankingLeaderboard();
 });
+
+rankingFruitSelect.addEventListener('change', () => {
+    rankingFruitKey = rankingFruitSelect.value;
+    loadRankingLeaderboard();
+});
+
+populateRankingFruitSelect();
 
 // ガチャ画面
 function getLockedGachaKeys() {
@@ -2079,6 +2119,8 @@ function gameOver() {
                 coinsEarned: earnedCoins,
                 difficulty: selectedDifficulty,
                 survivalSeconds: gameTime,
+                characterKey: selectedChar,
+                characterLevel,
                 score
             });
             savePendingRuns(pendingRuns);
