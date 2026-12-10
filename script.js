@@ -804,6 +804,7 @@ let selectedChar = null;
 let zukanTab = 'ally';
 let selectedDifficulty = 'easy';
 const difficultyUnlockSeconds = 5 * 60;
+let difficultyUnlockState = null;
 
 const difficultyModes = {
     easy: {
@@ -845,6 +846,19 @@ function updateDifficultyOptions() {
     const isNormalUnlocked = saveData.totalPlaySeconds >= difficultyUnlockSeconds;
     const isHardUnlocked =
         saveData.difficultyPlaySeconds.normal >= difficultyUnlockSeconds;
+
+    if (difficultyUnlockState) {
+        if (!difficultyUnlockState.normal && isNormalUnlocked) {
+            showGameAnnouncement('🎉 難易度「ふつう」が解放！', 'unlock');
+        }
+        if (!difficultyUnlockState.hard && isHardUnlocked) {
+            showGameAnnouncement('🎉 難易度「むずかしい」が解放！', 'unlock');
+        }
+    }
+    difficultyUnlockState = {
+        normal: isNormalUnlocked,
+        hard: isHardUnlocked
+    };
 
     difficultySelect.querySelectorAll('.difficulty-card').forEach(card => {
         const difficulty = card.dataset.difficulty;
@@ -1248,18 +1262,36 @@ let score = 0;
 let earnedCoins = 0;
 let runExperience = 0;
 let runStartLevel = 1;
+const gameAnnouncementQueue = [];
+let isGameAnnouncementShowing = false;
 
-function showLevelUpAnimation(previousLevel, currentLevel) {
-    levelUpToast.textContent =
-        `🎉 レベルアップ！ Lv.${previousLevel} → Lv.${currentLevel} 🎉`;
-    levelUpToast.classList.remove('show');
+function showGameAnnouncement(message, type = 'level-up') {
+    gameAnnouncementQueue.push({ message, type });
+    showNextGameAnnouncement();
+}
+
+function showNextGameAnnouncement() {
+    if (isGameAnnouncementShowing || gameAnnouncementQueue.length === 0) return;
+
+    const announcement = gameAnnouncementQueue.shift();
+    isGameAnnouncementShowing = true;
+    levelUpToast.textContent = announcement.message;
+    levelUpToast.classList.toggle('unlock', announcement.type === 'unlock');
     void levelUpToast.offsetWidth;
     levelUpToast.classList.add('show');
 }
 
+function showLevelUpAnimation(previousLevel, currentLevel) {
+    showGameAnnouncement(
+        `🎉 レベルアップ！ Lv.${previousLevel} → Lv.${currentLevel} 🎉`
+    );
+}
+
 levelUpToast.addEventListener('animationend', event => {
     if (event.animationName === 'level-up-celebration') {
-        levelUpToast.classList.remove('show');
+        levelUpToast.classList.remove('show', 'unlock');
+        isGameAnnouncementShowing = false;
+        showNextGameAnnouncement();
     }
 });
 
@@ -1505,8 +1537,10 @@ function initGame() {
     earnedCoins = 0;
     runExperience = 0;
     runStartLevel = getCharacterLevel(selectedChar);
-    levelUpToast.classList.remove('show');
+    levelUpToast.classList.remove('show', 'unlock');
     levelUpToast.textContent = '';
+    gameAnnouncementQueue.length = 0;
+    isGameAnnouncementShowing = false;
     runUserId = authSession?.user?.id || null;
     runId = makeRunId();
     const difficulty = difficultyModes[selectedDifficulty];
