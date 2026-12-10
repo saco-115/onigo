@@ -269,7 +269,9 @@ if (!saveData.unlocked.includes('strawberry')) saveData.unlocked.unshift('strawb
 if (!Number.isSafeInteger(saveData.totalPlaySeconds) || saveData.totalPlaySeconds < 0) {
     saveData.totalPlaySeconds = 0;
 }
-if (typeof saveData.bestScore !== 'number') saveData.bestScore = 0;
+if (!Number.isSafeInteger(saveData.bestScore) || saveData.bestScore < 0) {
+    saveData.bestScore = 0;
+}
 if (typeof saveData.bestSurvivalSeconds !== 'number') {
     saveData.bestSurvivalSeconds = 0;
 }
@@ -442,10 +444,16 @@ async function loadLeaderboard() {
         const value = Number(entry[scoreColumn]);
 
         name.textContent = nickname;
-        score.textContent = scoreColumn === 'total_play_seconds' ||
-                scoreColumn.startsWith('best_survival_')
-            ? formatPlayTime(value)
-            : `${value.toLocaleString()}枚`;
+        if (
+            scoreColumn === 'total_play_seconds' ||
+            scoreColumn.startsWith('best_survival_')
+        ) {
+            score.textContent = formatPlayTime(value);
+        } else if (scoreColumn === 'best_score') {
+            score.textContent = `${value.toLocaleString()}点`;
+        } else {
+            score.textContent = `${value.toLocaleString()}枚`;
+        }
         item.setAttribute('aria-label', `${index + 1}位 ${nickname} ${score.textContent}`);
         item.append(name, score);
         leaderboardList.appendChild(item);
@@ -470,7 +478,8 @@ async function importLocalStats(userId) {
                     p_total_play_seconds: saveData.totalPlaySeconds,
                     p_best_survival_easy: saveData.bestSurvivalByDifficulty.easy,
                     p_best_survival_normal: saveData.bestSurvivalByDifficulty.normal,
-                    p_best_survival_hard: saveData.bestSurvivalByDifficulty.hard
+                    p_best_survival_hard: saveData.bestSurvivalByDifficulty.hard,
+                    p_best_score: saveData.bestScore
                 }));
             } catch (requestError) {
                 console.error('端末内の記録をアカウントへ移行できませんでした。', requestError);
@@ -531,7 +540,8 @@ async function flushPendingRuns(userId = authSession?.user?.id) {
                     p_play_seconds: run.playSeconds,
                     p_coins_earned: run.coinsEarned,
                     p_difficulty: run.difficulty,
-                    p_survival_seconds: run.survivalSeconds
+                    p_survival_seconds: run.survivalSeconds,
+                    p_score: Number.isSafeInteger(run.score) ? run.score : 0
                 }));
             } catch (requestError) {
                 console.error('ゲーム記録を送信できませんでした。', requestError);
@@ -2068,7 +2078,8 @@ function gameOver() {
                 playSeconds: gameTime,
                 coinsEarned: earnedCoins,
                 difficulty: selectedDifficulty,
-                survivalSeconds: gameTime
+                survivalSeconds: gameTime,
+                score
             });
             savePendingRuns(pendingRuns);
             flushPendingRuns(runUserId);

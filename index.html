@@ -106,6 +106,7 @@
                             ランキングの種類
                             <select id="leaderboard-type">
                                 <option value="total_coins_earned">累計コイン（登録前の所持分含む）</option>
+                                <option value="best_score">最高スコア</option>
                                 <option value="total_play_seconds">累計プレイ時間</option>
                                 <option value="best_survival_easy">最長生存（かんたん）</option>
                                 <option value="best_survival_normal">最長生存（ふつう）</option>
@@ -231,7 +232,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=account-leaderboard"></script>
-    <script src="script.js?v=local-playtime-seconds"></script>
+    <script src="script.js?v=leaderboard-best-score"></script>
 
 </body>
 </html>

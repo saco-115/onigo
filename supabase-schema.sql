@@ -24,6 +24,7 @@ $$;
 create table if not exists public.leaderboard_stats (
     user_id uuid primary key references public.profiles (id) on delete cascade,
     total_coins_earned bigint not null default 0 check (total_coins_earned >= 0),
+    best_score bigint not null default 0 check (best_score >= 0),
     total_play_seconds bigint not null default 0 check (total_play_seconds >= 0),
     best_survival_easy integer not null default 0 check (best_survival_easy >= 0),
     best_survival_normal integer not null default 0 check (best_survival_normal >= 0),
@@ -38,6 +39,9 @@ alter table public.leaderboard_stats
 
 alter table public.leaderboard_stats
     add column if not exists legacy_stats_import_version smallint not null default 0;
+
+alter table public.leaderboard_stats
+    add column if not exists best_score bigint not null default 0 check (best_score >= 0);
 
 create table if not exists public.game_run_submissions (
     user_id uuid not null references public.profiles (id) on delete cascade,
@@ -66,6 +70,7 @@ revoke all on public.leaderboard_stats from anon, authenticated;
 grant select (
     user_id,
     total_coins_earned,
+    best_score,
     total_play_seconds,
     best_survival_easy,
     best_survival_normal,
@@ -192,7 +197,104 @@ begin
 end;
 $$;
 
+create or replace function public.import_local_stats(
+    p_total_coins_earned bigint,
+    p_total_play_seconds bigint,
+    p_best_survival_easy integer,
+    p_best_survival_normal integer,
+    p_best_survival_hard integer,
+    p_best_score bigint
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+    current_user_id uuid := auth.uid();
+begin
+    if current_user_id is null then
+        raise exception 'Authentication required';
+    end if;
+    if p_total_coins_earned < 0 or p_total_play_seconds < 0 or p_best_score < 0
+        or p_best_survival_easy < 0 or p_best_survival_normal < 0
+        or p_best_survival_hard < 0 then
+        raise exception 'Stats must not be negative';
+    end if;
+
+    insert into public.leaderboard_stats (user_id)
+    values (current_user_id)
+    on conflict (user_id) do nothing;
+
+    update public.leaderboard_stats
+    set total_coins_earned = greatest(total_coins_earned, p_total_coins_earned),
+        best_score = greatest(best_score, p_best_score),
+        total_play_seconds = greatest(total_play_seconds, p_total_play_seconds),
+        best_survival_easy = greatest(best_survival_easy, p_best_survival_easy),
+        best_survival_normal = greatest(best_survival_normal, p_best_survival_normal),
+        best_survival_hard = greatest(best_survival_hard, p_best_survival_hard),
+        local_imported = true,
+        legacy_stats_imported = true,
+        legacy_stats_import_version = 2
+    where user_id = current_user_id and legacy_stats_import_version < 2;
+end;
+$$;
+
+create or replace function public.record_game_run(
+    p_run_id uuid,
+    p_play_seconds integer,
+    p_coins_earned integer,
+    p_difficulty text,
+    p_survival_seconds integer,
+    p_score bigint
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+    current_user_id uuid := auth.uid();
+begin
+    if current_user_id is null then
+        raise exception 'Authentication required';
+    end if;
+    if p_play_seconds < 0 or p_play_seconds > 86400
+        or p_coins_earned < 0 or p_survival_seconds < 0 or p_survival_seconds > 86400
+        or p_difficulty not in ('easy', 'normal', 'hard') or p_score < 0 then
+        raise exception 'Invalid game run';
+    end if;
+
+    insert into public.game_run_submissions (user_id, run_id)
+    values (current_user_id, p_run_id)
+    on conflict do nothing;
+    if not found then
+        return;
+    end if;
+
+    insert into public.leaderboard_stats (user_id)
+    values (current_user_id)
+    on conflict (user_id) do nothing;
+
+    update public.leaderboard_stats
+    set total_coins_earned = total_coins_earned + p_coins_earned,
+        best_score = greatest(best_score, p_score),
+        total_play_seconds = total_play_seconds + p_play_seconds,
+        best_survival_easy = case when p_difficulty = 'easy'
+            then greatest(best_survival_easy, p_survival_seconds) else best_survival_easy end,
+        best_survival_normal = case when p_difficulty = 'normal'
+            then greatest(best_survival_normal, p_survival_seconds) else best_survival_normal end,
+        best_survival_hard = case when p_difficulty = 'hard'
+            then greatest(best_survival_hard, p_survival_seconds) else best_survival_hard end
+    where user_id = current_user_id;
+end;
+$$;
+
 revoke all on function public.import_local_stats(bigint, bigint, integer, integer, integer) from public;
 revoke all on function public.record_game_run(uuid, integer, integer, text, integer) from public;
+revoke all on function public.import_local_stats(bigint, bigint, integer, integer, integer, bigint) from public;
+revoke all on function public.record_game_run(uuid, integer, integer, text, integer, bigint) from public;
 grant execute on function public.import_local_stats(bigint, bigint, integer, integer, integer) to authenticated;
 grant execute on function public.record_game_run(uuid, integer, integer, text, integer) to authenticated;
+grant execute on function public.import_local_stats(bigint, bigint, integer, integer, integer, bigint) to authenticated;
+grant execute on function public.record_game_run(uuid, integer, integer, text, integer, bigint) to authenticated;
