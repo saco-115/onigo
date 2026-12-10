@@ -53,19 +53,21 @@
                     </div>
                 </div>
                 <div class="stat-item">
-    ⏱️ 累計プレイ時間：
-    <span id="total-play-display">0時間0分</span>
-</div>
-
-<div class="stat-item">
-    🏆 最高スコア：
-    <span id="best-score-display">0</span>点
-</div>
-
-<div class="stat-item">
-    🍓 最高生存時間：
-    <span id="best-survival-display">0時間0分</span>
-</div>
+                    ⏱️ 累計プレイ時間：
+                    <span id="total-play-display">0時間0分0秒</span>
+                </div>
+                <div class="stat-item">
+                    🎮 難易度別プレイ時間：
+                    <span id="difficulty-play-display">かんたん 0秒 ／ ふつう 0秒 ／ むずかしい 0秒</span>
+                </div>
+                <div class="stat-item">
+                    🏆 最高スコア：
+                    <span id="best-score-display">0</span>点
+                </div>
+                <div class="stat-item">
+                    🍓 最高生存時間：
+                    <span id="best-survival-display">0時間0分0秒</span>
+                </div>
                 <div class="menu-btns">
                     <button class="btn btn-gacha" id="open-gacha-btn">🎁 ガチャ (100枚)</button>
                     <button class="btn btn-zukan" id="open-zukan-btn">📖 図鑑</button>
@@ -229,7 +231,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=account-leaderboard"></script>
-    <script src="script.js?v=fruit-level-ranking"></script>
+    <script src="script.js?v=local-playtime-seconds"></script>
 
 </body>
 </html>

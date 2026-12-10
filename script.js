@@ -120,6 +120,7 @@ const charSelectHint = document.getElementById('char-select-hint');
 const totalPlayDisplay = document.getElementById('total-play-display');
 const bestScoreDisplay = document.getElementById('best-score-display');
 const bestSurvivalDisplay = document.getElementById('best-survival-display');
+const difficultyPlayDisplay = document.getElementById('difficulty-play-display');
 const difficultySelect = document.getElementById('difficulty-select');
 const difficultyStep = document.getElementById('difficulty-step');
 const characterStep = document.getElementById('character-step');
@@ -265,7 +266,9 @@ if (!Number.isSafeInteger(saveData.coins) || saveData.coins < 0) {
 }
 if (!Array.isArray(saveData.unlocked)) saveData.unlocked = ['strawberry'];
 if (!saveData.unlocked.includes('strawberry')) saveData.unlocked.unshift('strawberry');
-if (typeof saveData.totalPlaySeconds !== 'number') saveData.totalPlaySeconds = 0;
+if (!Number.isSafeInteger(saveData.totalPlaySeconds) || saveData.totalPlaySeconds < 0) {
+    saveData.totalPlaySeconds = 0;
+}
 if (typeof saveData.bestScore !== 'number') saveData.bestScore = 0;
 if (typeof saveData.bestSurvivalSeconds !== 'number') {
     saveData.bestSurvivalSeconds = 0;
@@ -277,12 +280,18 @@ if (
 ) {
     saveData.difficultyPlaySeconds = {};
 }
-if (
-    !Number.isFinite(saveData.difficultyPlaySeconds.normal) ||
-    saveData.difficultyPlaySeconds.normal < 0
-) {
-    saveData.difficultyPlaySeconds.normal = 0;
+for (const difficulty of ['easy', 'normal', 'hard']) {
+    if (
+        !Number.isSafeInteger(saveData.difficultyPlaySeconds[difficulty]) ||
+        saveData.difficultyPlaySeconds[difficulty] < 0
+    ) {
+        saveData.difficultyPlaySeconds[difficulty] = 0;
+    }
 }
+saveData.totalPlaySeconds = Math.max(
+    saveData.totalPlaySeconds,
+    saveData.difficultyPlaySeconds.normal
+);
 if (!Number.isSafeInteger(saveData.totalCoinsEarned) || saveData.totalCoinsEarned < 0) {
     saveData.totalCoinsEarned = 0;
 }
@@ -304,19 +313,26 @@ for (const difficulty of ['easy', 'normal', 'hard']) {
 }
 
 function formatPlayTime(seconds) {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-
-    return `${hours}時間${minutes}分`;
-}
-
-function formatPlayTimeWithSeconds(seconds) {
     const totalSeconds = Math.floor(seconds);
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);
     const remainingSeconds = totalSeconds % 60;
 
     return `${hours}時間${minutes}分${remainingSeconds}秒`;
+}
+
+function updatePlayTimeDisplays() {
+    if (totalPlayDisplay) {
+        totalPlayDisplay.textContent = formatPlayTime(saveData.totalPlaySeconds);
+    }
+
+    if (difficultyPlayDisplay) {
+        difficultyPlayDisplay.textContent = ['easy', 'normal', 'hard']
+            .map(difficulty =>
+                `${difficultyModes[difficulty].name} ${saveData.difficultyPlaySeconds[difficulty]}秒`
+            )
+            .join(' ／ ');
+    }
 }
 
 function saveGame() {
@@ -428,7 +444,7 @@ async function loadLeaderboard() {
         name.textContent = nickname;
         score.textContent = scoreColumn === 'total_play_seconds' ||
                 scoreColumn.startsWith('best_survival_')
-            ? formatPlayTimeWithSeconds(value)
+            ? formatPlayTime(value)
             : `${value.toLocaleString()}枚`;
         item.setAttribute('aria-label', `${index + 1}位 ${nickname} ${score.textContent}`);
         item.append(name, score);
@@ -1032,10 +1048,7 @@ function updateCharSelect() {
 
     coinDisplay.textContent = saveData.coins;
 
-    if (totalPlayDisplay) {
-        totalPlayDisplay.textContent =
-            formatPlayTime(saveData.totalPlaySeconds);
-    }
+    updatePlayTimeDisplays();
 
     if (bestScoreDisplay) {
         bestScoreDisplay.textContent = saveData.bestScore;
@@ -1804,9 +1817,7 @@ function initGame() {
             }
 
             saveData.totalPlaySeconds++;
-            if (selectedDifficulty === 'normal') {
-                saveData.difficultyPlaySeconds.normal++;
-            }
+            saveData.difficultyPlaySeconds[selectedDifficulty]++;
             checkTimeUnlocks();
             updateDifficultyOptions();
 
@@ -1816,10 +1827,7 @@ function initGame() {
             scoreDisplay.textContent = score;
             coinDisplay.textContent = saveData.coins + earnedCoins;
 
-            if (totalPlayDisplay) {
-                totalPlayDisplay.textContent =
-                    Math.floor(saveData.totalPlaySeconds / 60);
-            }
+            updatePlayTimeDisplays();
 
             saveGame();
 
