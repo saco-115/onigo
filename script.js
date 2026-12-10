@@ -471,6 +471,11 @@ async function importLocalStats(userId) {
             if (!localStatsOwner) {
                 localStorage.setItem(importedLocalStatsUserKey, userId);
             }
+        } else {
+            setAccountMessage(
+                'この端末の記録は別のアカウントに同期済みのため、今回は同期していません。',
+                true
+            );
         }
 
         await flushPendingRuns(userId);

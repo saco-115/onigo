@@ -29,11 +29,15 @@ create table if not exists public.leaderboard_stats (
     best_survival_normal integer not null default 0 check (best_survival_normal >= 0),
     best_survival_hard integer not null default 0 check (best_survival_hard >= 0),
     local_imported boolean not null default false,
-    legacy_stats_imported boolean not null default false
+    legacy_stats_imported boolean not null default false,
+    legacy_stats_import_version smallint not null default 0
 );
 
 alter table public.leaderboard_stats
     add column if not exists legacy_stats_imported boolean not null default false;
+
+alter table public.leaderboard_stats
+    add column if not exists legacy_stats_import_version smallint not null default 0;
 
 create table if not exists public.game_run_submissions (
     user_id uuid not null references public.profiles (id) on delete cascade,
@@ -134,8 +138,9 @@ begin
         best_survival_normal = greatest(best_survival_normal, p_best_survival_normal),
         best_survival_hard = greatest(best_survival_hard, p_best_survival_hard),
         local_imported = true,
-        legacy_stats_imported = true
-    where user_id = current_user_id and not legacy_stats_imported;
+        legacy_stats_imported = true,
+        legacy_stats_import_version = 1
+    where user_id = current_user_id and legacy_stats_import_version < 1;
 end;
 $$;
 
