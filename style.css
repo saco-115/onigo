@@ -232,6 +232,11 @@ canvas {
     box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
 }
 
+.btn-ranking {
+    background: linear-gradient(135deg, #9b59b6, #8e44ad);
+    box-shadow: 0 4px 15px rgba(155, 89, 182, 0.4);
+}
+
 .btn-help {
     background: linear-gradient(135deg, #2ecc71, #27ae60);
     box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4);
@@ -538,6 +543,14 @@ canvas {
     margin-bottom: 10px;
 }
 
+.ranking-tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
 .tab-btn {
     background: #2f3542;
     color: #fff;
@@ -563,6 +576,82 @@ canvas {
     overflow-y: auto;
     padding: 4px;
     text-align: center;
+}
+
+.ranking-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 540px;
+    max-height: 55vh;
+    overflow-y: auto;
+    padding: 4px;
+    text-align: left;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+
+.ranking-card {
+    display: grid;
+    grid-template-columns: 42px 42px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 62px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 8px;
+    padding: 8px 12px;
+    border-left: 4px solid #9b59b6;
+}
+
+.ranking-position {
+    color: #ffa502;
+    font-size: 1.1rem;
+    font-weight: bold;
+    text-align: center;
+}
+
+.ranking-icon {
+    font-size: 2rem;
+    text-align: center;
+}
+
+.ranking-name {
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.ranking-level {
+    color: #ffa502;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.ranking-summary {
+    background: linear-gradient(135deg, rgba(155,89,182,0.35), rgba(142,68,173,0.18));
+    border: 2px solid #9b59b6;
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+}
+
+.ranking-summary-label {
+    display: block;
+    color: #dfe4ea;
+    font-size: 0.85rem;
+}
+
+.ranking-summary-value {
+    display: block;
+    color: #ffa502;
+    font-size: 2rem;
+    font-weight: bold;
+    margin: 4px 0;
+}
+
+.ranking-summary-detail {
+    color: #ced6e0;
+    font-size: 0.8rem;
 }
 
 .zukan-card {

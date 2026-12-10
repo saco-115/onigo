@@ -3,6 +3,7 @@ const ctx = canvas.getContext('2d');
 
 const startScreen = document.getElementById('start-screen');
 const zukanScreen = document.getElementById('zukan-screen');
+const rankingScreen = document.getElementById('ranking-screen');
 const gachaScreen = document.getElementById('gacha-screen');
 const helpScreen = document.getElementById('help-screen');
 const accountScreen = document.getElementById('account-screen');
@@ -67,6 +68,7 @@ homeBtn.addEventListener('click', () => {
 
     gameoverScreen.style.display = 'none';
     zukanScreen.style.display = 'none';
+    rankingScreen.style.display = 'none';
     gachaScreen.style.display = 'none';
 
     startScreen.style.display = 'flex';
@@ -93,8 +95,13 @@ const gameOverGachaBtn = document.getElementById('gameover-gacha-btn');
 const openZukanBtn = document.getElementById('open-zukan-btn');
 const closeZukanBtn = document.getElementById('close-zukan-btn');
 const gameOverZukanBtn = document.getElementById('gameover-zukan-btn');
+const openRankingBtn = document.getElementById('open-ranking-btn');
+const closeRankingBtn = document.getElementById('close-ranking-btn');
+const gameOverRankingBtn = document.getElementById('gameover-ranking-btn');
 const tabAlly = document.getElementById('tab-ally');
 const tabEnemy = document.getElementById('tab-enemy');
+const tabRankingFruit = document.getElementById('tab-ranking-fruit');
+const tabRankingTotal = document.getElementById('tab-ranking-total');
 const mobileSkillBtn = document.getElementById('mobile-skill-btn');
 const musicToggleBtn = document.getElementById('music-toggle-btn');
 
@@ -108,6 +115,7 @@ const gachaOdds = document.getElementById('gacha-odds');
 const levelUpToast = document.getElementById('level-up-toast');
 const charSelectGrid = document.getElementById('char-select-grid');
 const zukanContentList = document.getElementById('zukan-content-list');
+const rankingContentList = document.getElementById('ranking-content-list');
 const charSelectHint = document.getElementById('char-select-hint');
 const totalPlayDisplay = document.getElementById('total-play-display');
 const bestScoreDisplay = document.getElementById('best-score-display');
@@ -884,6 +892,7 @@ const enemyCharacters = [
 
 let selectedChar = null;
 let zukanTab = 'ally';
+let rankingTab = 'fruit';
 let selectedDifficulty = 'easy';
 const difficultyUnlockSeconds = 5 * 60;
 let difficultyUnlockState = null;
@@ -1109,6 +1118,83 @@ function showZukanDetail(type, key) {
     }
 }
 
+function getTotalCharacterLevel() {
+    return Object.keys(allyCharacters)
+        .filter(key => saveData.unlocked.includes(key))
+        .reduce((total, key) => total + getCharacterLevel(key), 0);
+}
+
+function getTotalCharacterExperience() {
+    return Object.keys(allyCharacters)
+        .filter(key => saveData.unlocked.includes(key))
+        .reduce((total, key) =>
+            total + getCharacterProgress(key).experience, 0);
+}
+
+function renderRanking() {
+    rankingContentList.innerHTML = '';
+
+    if (rankingTab === 'fruit') {
+        const rankedCharacters = Object.keys(allyCharacters)
+            .filter(key => saveData.unlocked.includes(key))
+            .sort((a, b) => {
+                const levelDifference =
+                    getCharacterLevel(b) - getCharacterLevel(a);
+
+                if (levelDifference !== 0) return levelDifference;
+
+                return allyCharacters[a].name.localeCompare(
+                    allyCharacters[b].name,
+                    'ja'
+                );
+            });
+
+        rankedCharacters.forEach((key, index) => {
+            const character = allyCharacters[key];
+            const card = document.createElement('div');
+
+            card.className = 'ranking-card';
+            card.innerHTML = `
+                <span class="ranking-position">${index + 1}位</span>
+                <span class="ranking-icon">${character.icon}</span>
+                <span class="ranking-name">${character.name.replace(character.icon, '').trim()}</span>
+                <span class="ranking-level">Lv.${getCharacterLevel(key)}</span>
+            `;
+            rankingContentList.appendChild(card);
+        });
+        return;
+    }
+
+    const totalLevel = getTotalCharacterLevel();
+    const totalExperience = getTotalCharacterExperience();
+    const summary = document.createElement('div');
+
+    summary.className = 'ranking-summary';
+    summary.innerHTML = `
+        <span class="ranking-summary-label">フルーツレベル合計</span>
+        <span class="ranking-summary-value">${totalLevel}</span>
+        <span class="ranking-summary-detail">累計経験値 ${totalExperience} XP</span>
+    `;
+    rankingContentList.appendChild(summary);
+
+    Object.keys(allyCharacters)
+        .filter(key => saveData.unlocked.includes(key))
+        .sort((a, b) => getCharacterLevel(b) - getCharacterLevel(a))
+        .forEach((key, index) => {
+            const character = allyCharacters[key];
+            const card = document.createElement('div');
+
+            card.className = 'ranking-card';
+            card.innerHTML = `
+                <span class="ranking-position">${index + 1}位</span>
+                <span class="ranking-icon">${character.icon}</span>
+                <span class="ranking-name">${character.name.replace(character.icon, '').trim()}</span>
+                <span class="ranking-level">Lv.${getCharacterLevel(key)}</span>
+            `;
+            rankingContentList.appendChild(card);
+        });
+}
+
 zukanDetailBackBtn.addEventListener('click', () => {
     zukanDetail.style.display = 'none';
     zukanContentList.style.display = 'grid';
@@ -1223,6 +1309,38 @@ gameOverZukanBtn.addEventListener('click', () => {
     gameoverScreen.style.display = 'none';
     zukanScreen.style.display = 'flex';
     renderZukan();
+});
+
+openRankingBtn.addEventListener('click', () => {
+    startScreen.style.display = 'none';
+    rankingScreen.style.display = 'flex';
+    renderRanking();
+});
+
+closeRankingBtn.addEventListener('click', () => {
+    rankingScreen.style.display = 'none';
+    startScreen.style.display = 'flex';
+    updateCharSelect();
+});
+
+gameOverRankingBtn.addEventListener('click', () => {
+    gameoverScreen.style.display = 'none';
+    rankingScreen.style.display = 'flex';
+    renderRanking();
+});
+
+tabRankingFruit.addEventListener('click', () => {
+    rankingTab = 'fruit';
+    tabRankingFruit.classList.add('active');
+    tabRankingTotal.classList.remove('active');
+    renderRanking();
+});
+
+tabRankingTotal.addEventListener('click', () => {
+    rankingTab = 'total';
+    tabRankingTotal.classList.add('active');
+    tabRankingFruit.classList.remove('active');
+    renderRanking();
 });
 
 // ガチャ画面
