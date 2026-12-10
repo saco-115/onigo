@@ -6,6 +6,8 @@ The shared account and leaderboard feature uses Supabase Auth and Postgres. Play
 
 The player ranking screen has a per-fruit level ranking and a total fruit level ranking. Fruit levels and total levels are submitted with game runs and are also imported from existing local save data when an account is first connected.
 
+After changing the player ranking schema, apply `supabase-schema.sql` in the Supabase SQL editor before deploying the updated client. The live database must contain the `character_levels` and `total_character_level` columns and the `get_character_level_leaderboard` / `get_total_level_leaderboard` RPCs.
+
 1. Create a Supabase project and run [`supabase-schema.sql`](./supabase-schema.sql) in its SQL Editor. If you already ran an older version, run this updated file again to add username checks and update stat syncing. The local-stat import is versioned so this update allows one corrective import for existing accounts.
 2. In Authentication settings, enable the Email provider and disable email confirmations. Users cannot recover a forgotten password, so tell them to keep it safe.
 3. Copy the project's **Project URL** and **anon/public key** into `supabase-config.js`. This browser key is public; never put a `service_role` or secret key in this file.

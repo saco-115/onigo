@@ -1196,7 +1196,14 @@ async function loadRankingLeaderboard() {
 
     if (error) {
         console.error('プレイヤーランキングを取得できませんでした。', error);
-        showRankingMessage('ランキングを取得できませんでした。設定を確認してください。', true);
+        const schemaNotApplied =
+            error.code === 'PGRST202' || error.code === '42703';
+        showRankingMessage(
+            schemaNotApplied
+                ? 'ランキング用のSupabaseスキーマが未適用です。supabase-schema.sqlを適用してください。'
+                : 'ランキングを取得できませんでした。設定を確認してください。',
+            true
+        );
         return;
     }
 
@@ -1569,6 +1576,7 @@ levelUpToast.addEventListener('animationend', event => {
 });
 
 let timerInterval = null;
+let lastFrameTime = null;
 let keys = {};
 
 let player = {
@@ -1823,6 +1831,7 @@ function initGame() {
     isGameAnnouncementShowing = false;
     runUserId = authSession?.user?.id || null;
     runId = makeRunId();
+    lastFrameTime = null;
     const difficulty = difficultyModes[selectedDifficulty];
 
     player.x = 400;
@@ -1920,8 +1929,13 @@ function spawnItem() {
 }
 
 // ゲーム中の更新処理
-function update() {
+function update(timestamp) {
     if (gameState !== 'PLAYING') return;
+
+    const frameScale = lastFrameTime === null
+        ? 1
+        : Math.min((timestamp - lastFrameTime) / (1000 / 60), 3);
+    lastFrameTime = timestamp;
 
     let moveX = 0;
     let moveY = 0;
@@ -1937,8 +1951,8 @@ function update() {
             moveY *= 0.7071;
         }
 
-        player.x += moveX * player.speed;
-        player.y += moveY * player.speed;
+        player.x += moveX * player.speed * frameScale;
+        player.y += moveY * player.speed * frameScale;
 
         targetX = player.x;
         targetY = player.y;
@@ -1949,8 +1963,9 @@ function update() {
         let dist = Math.hypot(dx, dy);
 
         if (dist > 2) {
-            player.x += (dx / dist) * Math.min(player.speed, dist);
-            player.y += (dy / dist) * Math.min(player.speed, dist);
+            const touchSpeed = Math.min(player.speed * frameScale, dist);
+            player.x += (dx / dist) * touchSpeed;
+            player.y += (dy / dist) * touchSpeed;
         }
     }
 
@@ -2017,8 +2032,8 @@ function update() {
         currentOniSpeed *= 0.3;
     }
 
-    oni.x += Math.cos(angleToPlayer) * currentOniSpeed;
-    oni.y += Math.sin(angleToPlayer) * currentOniSpeed;
+    oni.x += Math.cos(angleToPlayer) * currentOniSpeed * frameScale;
+    oni.y += Math.sin(angleToPlayer) * currentOniSpeed * frameScale;
 
     // トラップと鬼の当たり判定
     for (let i = traps.length - 1; i >= 0; i--) {
@@ -2537,8 +2552,8 @@ function drawEmojiCharacter(emoji, x, y, isShielding = false) {
 }
 
 // ゲームループ
-function gameLoop() {
-    update();
+function gameLoop(timestamp) {
+    update(timestamp);
     draw();
 }
 
