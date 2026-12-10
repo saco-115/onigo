@@ -510,6 +510,21 @@ async function flushPendingRuns(userId = authSession?.user?.id) {
     }
 }
 
+async function getAuthEmailForUsername(username) {
+    if (!window.crypto?.subtle) {
+        throw new Error('Secure browser cryptography is unavailable.');
+    }
+
+    const normalizedUsername = username.trim().toLowerCase();
+    const usernameBytes = new TextEncoder().encode(normalizedUsername);
+    const digest = await window.crypto.subtle.digest('SHA-256', usernameBytes);
+    const usernameHash = Array.from(new Uint8Array(digest), byte =>
+        byte.toString(16).padStart(2, '0')
+    ).join('');
+
+    return `${usernameHash}@accounts.onigo.invalid`;
+}
+
 async function registerAccount(event) {
     event.preventDefault();
 
@@ -519,10 +534,41 @@ async function registerAccount(event) {
     }
 
     const nickname = document.getElementById('account-nickname').value.trim();
-    const email = document.getElementById('account-email').value.trim();
     const password = document.getElementById('account-password').value;
     if (!nickname) {
-        setAccountMessage('ランキングに表示するニックネームを入力してください。', true);
+        setAccountMessage('ユーザー名を入力してください。', true);
+        return;
+    }
+
+    let isAvailable;
+    let availabilityError;
+    try {
+        ({ data: isAvailable, error: availabilityError } =
+            await supabaseClient.rpc('is_nickname_available', {
+                p_nickname: nickname
+            }));
+    } catch (requestError) {
+        console.error('ユーザー名を確認できませんでした。', requestError);
+        setAccountMessage('ユーザー名を確認できませんでした。設定を確認してください。', true);
+        return;
+    }
+
+    if (availabilityError) {
+        console.error('ユーザー名を確認できませんでした。', availabilityError);
+        setAccountMessage('ユーザー名を確認できませんでした。設定を確認してください。', true);
+        return;
+    }
+    if (!isAvailable) {
+        setAccountMessage('そのユーザー名はすでに使われています。別の名前を入力してください。', true);
+        return;
+    }
+
+    let authEmail;
+    try {
+        authEmail = await getAuthEmailForUsername(nickname);
+    } catch (error) {
+        console.error('ユーザー名の認証情報を作成できませんでした。', error);
+        setAccountMessage('安全なユーザー名認証を利用できません。HTTPS接続でお試しください。', true);
         return;
     }
 
@@ -530,7 +576,7 @@ async function registerAccount(event) {
     let error;
     try {
         ({ data, error } = await supabaseClient.auth.signUp({
-            email,
+            email: authEmail,
             password,
             options: { data: { nickname } }
         }));
@@ -542,7 +588,12 @@ async function registerAccount(event) {
 
     if (error) {
         console.error('アカウントを作成できませんでした。', error);
-        setAccountMessage(error.message, true);
+        setAccountMessage(
+            error.code === '23505'
+                ? 'そのユーザー名はすでに使われています。別の名前を入力してください。'
+                : error.message,
+            true
+        );
         return;
     }
 
@@ -551,7 +602,10 @@ async function registerAccount(event) {
         updateAccountAuthUI();
         await importLocalStats(data.user.id);
     } else {
-        setAccountMessage('確認メールを送りました。メール内のリンクから登録を完了してください。');
+        setAccountMessage(
+            '登録できませんでした。Supabaseの設定でメール確認を無効にしてください。',
+            true
+        );
     }
 }
 
@@ -561,10 +615,19 @@ async function loginAccount() {
         return;
     }
 
-    const email = document.getElementById('account-email').value.trim();
+    const nickname = document.getElementById('account-nickname').value.trim();
     const password = document.getElementById('account-password').value;
-    if (!email || !password) {
-        setAccountMessage('メールアドレスとパスワードを入力してください。', true);
+    if (!nickname || !password) {
+        setAccountMessage('ユーザー名とパスワードを入力してください。', true);
+        return;
+    }
+
+    let authEmail;
+    try {
+        authEmail = await getAuthEmailForUsername(nickname);
+    } catch (error) {
+        console.error('ユーザー名の認証情報を作成できませんでした。', error);
+        setAccountMessage('安全なユーザー名認証を利用できません。HTTPS接続でお試しください。', true);
         return;
     }
 
@@ -572,7 +635,7 @@ async function loginAccount() {
     let error;
     try {
         ({ data, error } = await supabaseClient.auth.signInWithPassword({
-            email,
+            email: authEmail,
             password
         }));
     } catch (requestError) {

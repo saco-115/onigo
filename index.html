@@ -69,19 +69,15 @@
             <div id="account-screen" class="overlay account-screen" style="display: none;">
                 <h2>アカウント・ランキング</h2>
                 <div class="account-content">
-                    <p class="privacy-note">ランキングにはニックネームと記録だけが表示されます。メールアドレスは公開されません。</p>
+                    <p class="privacy-note">ランキングにはユーザー名と記録だけが表示されます。メールアドレスは不要ですが、パスワードを忘れると復旧できません。</p>
                     <p id="account-message" class="account-message" role="status" aria-live="polite"></p>
                     <form id="account-auth-form" class="account-auth-form">
                         <label>
-                            ニックネーム（ランキング表示用）
-                            <input id="account-nickname" name="nickname" type="text" maxlength="20" autocomplete="nickname" required>
+                            ユーザー名（ランキング表示用・重複不可）
+                            <input id="account-nickname" name="nickname" type="text" maxlength="20" autocomplete="username" required>
                         </label>
                         <label>
-                            メールアドレス
-                            <input id="account-email" name="email" type="email" autocomplete="email" required>
-                        </label>
-                        <label>
-                            パスワード（8文字以上）
+                            パスワード（8文字以上・忘れると復旧できません）
                             <input id="account-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
                         </label>
                         <div class="account-actions">
@@ -145,7 +141,7 @@
                     </section>
                     <section>
                         <h3>アカウントとランキング</h3>
-                        <p>アカウントにログインすると、累計獲得コイン・累計プレイ時間・難易度別の最長生存時間がランキングに記録されるよ。ランキングにはニックネームが公開されるよ。</p>
+                        <p>アカウントにログインすると、累計獲得コイン・累計プレイ時間・難易度別の最長生存時間がランキングに記録されるよ。ランキングにはユーザー名が公開されるよ。</p>
                     </section>
                 </div>
                 <button class="btn" id="close-help-btn">もどる</button>
@@ -213,7 +209,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=account-leaderboard"></script>
-    <script src="script.js?v=keyboard-input-fix"></script>
+    <script src="script.js?v=username-password-auth"></script>
 
 </body>
 </html>

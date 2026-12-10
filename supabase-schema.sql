@@ -4,6 +4,23 @@ create table if not exists public.profiles (
     created_at timestamptz not null default now()
 );
 
+create unique index if not exists profiles_nickname_normalized_uidx
+    on public.profiles (lower(btrim(nickname)));
+
+create or replace function public.is_nickname_available(p_nickname text)
+returns boolean
+language sql
+stable
+set search_path = public, pg_temp
+as $$
+    select char_length(btrim(coalesce(p_nickname, ''))) between 1 and 20
+        and not exists (
+            select 1
+            from public.profiles
+            where lower(btrim(nickname)) = lower(btrim(p_nickname))
+        );
+$$;
+
 create table if not exists public.leaderboard_stats (
     user_id uuid primary key references public.profiles (id) on delete cascade,
     total_coins_earned bigint not null default 0 check (total_coins_earned >= 0),
@@ -70,6 +87,8 @@ end;
 $$;
 
 revoke all on function public.create_profile_for_new_user() from public;
+revoke all on function public.is_nickname_available(text) from public;
+grant execute on function public.is_nickname_available(text) to anon, authenticated;
 
 drop trigger if exists on_auth_user_created_profile on auth.users;
 create trigger on_auth_user_created_profile
