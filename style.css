@@ -127,6 +127,12 @@ canvas {
     box-shadow: 0 0 28px rgba(46, 204, 113, 0.9);
 }
 
+.level-up-toast.enemy-change {
+    border-color: #ffd0a8;
+    background: linear-gradient(135deg, #e67e22, #e74c3c);
+    box-shadow: 0 0 28px rgba(231, 76, 60, 0.9);
+}
+
 @keyframes level-up-celebration {
     0% {
         opacity: 0;

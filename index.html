@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
     <title>フルーツ鬼ごっこ！</title>
-    <link rel="stylesheet" href="style.css?v=difficulty-fruit-selection">
+    <link rel="stylesheet" href="style.css?v=enemy-ranking-gacha-update">
 
 </head>
 <body>
@@ -102,7 +102,7 @@
                         <label class="leaderboard-filter">
                             ランキングの種類
                             <select id="leaderboard-type">
-                                <option value="total_coins_earned">累計獲得コイン</option>
+                                <option value="total_coins_earned">累計コイン（登録前の所持分含む）</option>
                                 <option value="total_play_seconds">累計プレイ時間</option>
                                 <option value="best_survival_easy">最長生存（かんたん）</option>
                                 <option value="best_survival_normal">最長生存（ふつう）</option>
@@ -149,7 +149,7 @@
                     </section>
                     <section>
                         <h3>アカウントとランキング</h3>
-                        <p>アカウントにログインすると、累計獲得コイン・累計プレイ時間・難易度別の最長生存時間がランキングに記録されるよ。ランキングにはユーザー名が公開されるよ。</p>
+                        <p>登録前に端末へ保存されたコインやプレイ時間もランキングに引き継がれるよ。アカウントにログインすると、コイン・累計プレイ時間・難易度別の最長生存時間がランキングに記録されるよ。ランキングにはユーザー名が公開されるよ。</p>
                     </section>
                 </div>
                 <button class="btn" id="close-help-btn">もどる</button>
@@ -217,7 +217,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=account-leaderboard"></script>
-    <script src="script.js?v=difficulty-fruit-selection"></script>
+    <script src="script.js?v=pre-registration-stats"></script>
 
 </body>
 </html>

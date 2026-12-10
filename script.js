@@ -252,7 +252,9 @@ if (!saveData || typeof saveData !== 'object') {
     };
 }
 
-if (typeof saveData.coins !== 'number') saveData.coins = 50;
+if (!Number.isSafeInteger(saveData.coins) || saveData.coins < 0) {
+    saveData.coins = 50;
+}
 if (!Array.isArray(saveData.unlocked)) saveData.unlocked = ['strawberry'];
 if (!saveData.unlocked.includes('strawberry')) saveData.unlocked.unshift('strawberry');
 if (typeof saveData.totalPlaySeconds !== 'number') saveData.totalPlaySeconds = 0;
@@ -276,6 +278,7 @@ if (
 if (!Number.isSafeInteger(saveData.totalCoinsEarned) || saveData.totalCoinsEarned < 0) {
     saveData.totalCoinsEarned = 0;
 }
+saveData.totalCoinsEarned = Math.max(saveData.totalCoinsEarned, saveData.coins);
 if (
     !saveData.bestSurvivalByDifficulty ||
     typeof saveData.bestSurvivalByDifficulty !== 'object' ||
@@ -297,6 +300,15 @@ function formatPlayTime(seconds) {
     const minutes = Math.floor((seconds % 3600) / 60);
 
     return `${hours}時間${minutes}分`;
+}
+
+function formatPlayTimeWithSeconds(seconds) {
+    const totalSeconds = Math.floor(seconds);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const remainingSeconds = totalSeconds % 60;
+
+    return `${hours}時間${minutes}分${remainingSeconds}秒`;
 }
 
 function saveGame() {
@@ -408,7 +420,7 @@ async function loadLeaderboard() {
         name.textContent = nickname;
         score.textContent = scoreColumn === 'total_play_seconds' ||
                 scoreColumn.startsWith('best_survival_')
-            ? formatPlayTime(value)
+            ? formatPlayTimeWithSeconds(value)
             : `${value.toLocaleString()}枚`;
         item.setAttribute('aria-label', `${index + 1}位 ${nickname} ${score.textContent}`);
         item.append(name, score);
@@ -425,29 +437,32 @@ async function importLocalStats(userId) {
     try {
         const localStatsOwner = localStorage.getItem(importedLocalStatsUserKey);
         const shouldImportLocalStats = !localStatsOwner || localStatsOwner === userId;
-        let error;
-        try {
-            ({ error } = await supabaseClient.rpc('import_local_stats', {
-                p_total_coins_earned: shouldImportLocalStats ? saveData.totalCoinsEarned : 0,
-                p_total_play_seconds: shouldImportLocalStats ? saveData.totalPlaySeconds : 0,
-                p_best_survival_easy: shouldImportLocalStats ? saveData.bestSurvivalByDifficulty.easy : 0,
-                p_best_survival_normal: shouldImportLocalStats ? saveData.bestSurvivalByDifficulty.normal : 0,
-                p_best_survival_hard: shouldImportLocalStats ? saveData.bestSurvivalByDifficulty.hard : 0
-            }));
-        } catch (requestError) {
-            console.error('端末内の記録をアカウントへ移行できませんでした。', requestError);
-            setAccountMessage('端末内の記録を同期できませんでした。通信を確認してください。', true);
-            return;
-        }
 
-        if (error) {
-            console.error('端末内の記録をアカウントへ移行できませんでした。', error);
-            setAccountMessage('端末内の記録を同期できませんでした。時間をおいて再度お試しください。', true);
-            return;
-        }
+        if (shouldImportLocalStats) {
+            let error;
+            try {
+                ({ error } = await supabaseClient.rpc('import_local_stats', {
+                    p_total_coins_earned: saveData.totalCoinsEarned,
+                    p_total_play_seconds: saveData.totalPlaySeconds,
+                    p_best_survival_easy: saveData.bestSurvivalByDifficulty.easy,
+                    p_best_survival_normal: saveData.bestSurvivalByDifficulty.normal,
+                    p_best_survival_hard: saveData.bestSurvivalByDifficulty.hard
+                }));
+            } catch (requestError) {
+                console.error('端末内の記録をアカウントへ移行できませんでした。', requestError);
+                setAccountMessage('端末内の記録を同期できませんでした。通信を確認してください。', true);
+                return;
+            }
 
-        if (shouldImportLocalStats && !localStatsOwner) {
-            localStorage.setItem(importedLocalStatsUserKey, userId);
+            if (error) {
+                console.error('端末内の記録をアカウントへ移行できませんでした。', error);
+                setAccountMessage('端末内の記録を同期できませんでした。時間をおいて再度お試しください。', true);
+                return;
+            }
+
+            if (!localStatsOwner) {
+                localStorage.setItem(importedLocalStatsUserKey, userId);
+            }
         }
 
         await flushPendingRuns(userId);
@@ -1288,6 +1303,13 @@ gameOverGachaBtn.addEventListener('click', () => {
 
 // ガチャ処理
 spinGachaBtn.addEventListener('click', () => {
+    const lockedKeys = getLockedGachaKeys();
+    if (lockedKeys.length === 0) {
+        gachaResult.textContent = '全キャラ所持済み！ガチャは回せません。';
+        updateGachaOdds();
+        return;
+    }
+
     if (saveData.coins < 100) {
         gachaResult.textContent =
             'コインが足りないよ！（あと ' + (100 - saveData.coins) + '枚）';
@@ -1299,23 +1321,13 @@ spinGachaBtn.addEventListener('click', () => {
 
     coinDisplay.textContent = saveData.coins;
 
-    const lockedKeys = getLockedGachaKeys();
+    const gotKey = drawGachaCharacter(lockedKeys);
 
-    if (lockedKeys.length > 0) {
-        const gotKey = drawGachaCharacter(lockedKeys);
+    saveData.unlocked.push(gotKey);
+    saveGame();
 
-        saveData.unlocked.push(gotKey);
-        saveGame();
-
-        gachaResult.textContent =
-            `🎉 新キャラ【${gachaRarities[allyCharacters[gotKey].rarity].name}】${allyCharacters[gotKey].name} GET! 🎉`;
-    } else {
-        saveData.coins += 150;
-        saveGame();
-
-        gachaResult.textContent =
-            '⭐ 全部所持済み！ボーナスで150コイン返却！';
-    }
+    gachaResult.textContent =
+        `🎉 新キャラ【${gachaRarities[allyCharacters[gotKey].rarity].name}】${allyCharacters[gotKey].name} GET! 🎉`;
 
     updateGachaOdds();
     updateCharSelect();
@@ -1351,6 +1363,7 @@ function showNextGameAnnouncement() {
     isGameAnnouncementShowing = true;
     levelUpToast.textContent = announcement.message;
     levelUpToast.classList.toggle('unlock', announcement.type === 'unlock');
+    levelUpToast.classList.toggle('enemy-change', announcement.type === 'enemy-change');
     void levelUpToast.offsetWidth;
     levelUpToast.classList.add('show');
 }
@@ -1363,7 +1376,7 @@ function showLevelUpAnimation(previousLevel, currentLevel) {
 
 levelUpToast.addEventListener('animationend', event => {
     if (event.animationName === 'level-up-celebration') {
-        levelUpToast.classList.remove('show', 'unlock');
+        levelUpToast.classList.remove('show', 'unlock', 'enemy-change');
         isGameAnnouncementShowing = false;
         showNextGameAnnouncement();
     }
@@ -1691,11 +1704,19 @@ function initGame() {
             if (gameTime >= difficulty.phase2At && oni.level === 1) {
                 oni.level = 2;
                 oni.speed = difficulty.phase2Speed;
+                showGameAnnouncement(
+                    `👹 鬼が進化！ Lv.1 → Lv.2：${enemyCharacters[1].name}`,
+                    'enemy-change'
+                );
             }
 
             if (gameTime >= difficulty.phase3At && oni.level === 2) {
                 oni.level = 3;
                 oni.speed = difficulty.phase3Speed;
+                showGameAnnouncement(
+                    `👹 鬼が進化！ Lv.2 → Lv.3：${enemyCharacters[2].name}`,
+                    'enemy-change'
+                );
             }
 
             updateBackgroundMusicMood();
