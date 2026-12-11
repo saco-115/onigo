@@ -104,9 +104,60 @@ begin
     insert into public.profiles (id, nickname)
     values (new.id, requested_nickname);
 
+    insert into public.leaderboard_stats (
+        user_id,
+        character_levels,
+        total_character_level
+    )
+    values (
+        new.id,
+        jsonb_build_object(
+            'strawberry', 1,
+            'grape', 1,
+            'watermelon', 1,
+            'banana', 1,
+            'melon', 1,
+            'peach', 1,
+            'pear', 1,
+            'mango', 1,
+            'blueberry', 1,
+            'dragon', 1,
+            'pineapple', 1
+        ),
+        11
+    )
+    on conflict (user_id) do nothing;
+
     return new;
 end;
 $$;
+
+insert into public.leaderboard_stats (
+    user_id,
+    character_levels,
+    total_character_level
+)
+select
+    profiles.id,
+    jsonb_build_object(
+        'strawberry', 1,
+        'grape', 1,
+        'watermelon', 1,
+        'banana', 1,
+        'melon', 1,
+        'peach', 1,
+        'pear', 1,
+        'mango', 1,
+        'blueberry', 1,
+        'dragon', 1,
+        'pineapple', 1
+    ),
+    11
+from public.profiles
+left join public.leaderboard_stats
+    on leaderboard_stats.user_id = profiles.id
+where leaderboard_stats.user_id is null
+on conflict (user_id) do nothing;
 
 revoke all on function public.create_profile_for_new_user() from public;
 revoke all on function public.is_nickname_available(text) from public;
