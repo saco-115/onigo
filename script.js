@@ -1738,7 +1738,7 @@ function useSkill() {
                 player.y + player.facingY * peelDistance)
         );
         player.peelTimer = 30;
-        player.skillCdTimer = 240;
+        player.skillCdTimer = 180;
 
     } else if (selectedChar === 'watermelon') {
         player.isShielding = true;
