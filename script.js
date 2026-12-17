@@ -733,6 +733,13 @@ const allyCharacters = {
         desc: '攻撃: 種飛ばし / 防御: ヘタ盾',
         detail: '甘酸っぱい正義の味方。ピンチの時はヘタの盾で鬼を弾き返す！'
     },
+    orange: {
+        icon: '🍊',
+        name: '🍊 ミカン',
+        rarity: 'common',
+        desc: 'スキル: 皮を脱いで前方に少し移動',
+        detail: '皮を脱いで身軽になるミカン。前方へ少しダッシュして鬼から逃げる。'
+    },
     grape: {
         icon: '🍇',
         name: '🍇 ブドウ',
@@ -851,6 +858,7 @@ function getCharacterLevelsForRanking() {
 // キャラクターの解放条件
 const unlockConditions = {
     strawberry: { type: 'free' },
+    orange: { type: 'coin', coins: 400 },
     grape: { type: 'coin', coins: 300 },
     watermelon: { type: 'time', seconds: 300 },
     banana: { type: 'both', coins: 500, seconds: 600 },
@@ -1589,7 +1597,10 @@ let player = {
     shieldTimer: 0,
     isSplit: false,
     splitTimer: 0,
-    clones: []
+    clones: [],
+    facingX: 1,
+    facingY: 0,
+    peelTimer: 0
 };
 
 let oni = {
@@ -1712,6 +1723,22 @@ function useSkill() {
         }
 
         player.skillCdTimer = 300;
+
+    } else if (selectedChar === 'orange') {
+        const peelDistance = 55;
+
+        player.x = Math.max(
+            player.radius,
+            Math.min(canvas.width - player.radius,
+                player.x + player.facingX * peelDistance)
+        );
+        player.y = Math.max(
+            player.radius,
+            Math.min(canvas.height - player.radius,
+                player.y + player.facingY * peelDistance)
+        );
+        player.peelTimer = 30;
+        player.skillCdTimer = 240;
 
     } else if (selectedChar === 'watermelon') {
         player.isShielding = true;
@@ -1843,6 +1870,9 @@ function initGame() {
     player.isSplit = false;
     player.splitTimer = 0;
     player.clones = [];
+    player.facingX = 1;
+    player.facingY = 0;
+    player.peelTimer = 0;
 
     targetX = player.x;
     targetY = player.y;
@@ -1953,6 +1983,8 @@ function update(timestamp) {
 
         player.x += moveX * player.speed * frameScale;
         player.y += moveY * player.speed * frameScale;
+        player.facingX = moveX;
+        player.facingY = moveY;
 
         targetX = player.x;
         targetY = player.y;
@@ -1966,6 +1998,8 @@ function update(timestamp) {
             const touchSpeed = Math.min(player.speed * frameScale, dist);
             player.x += (dx / dist) * touchSpeed;
             player.y += (dy / dist) * touchSpeed;
+            player.facingX = dx / dist;
+            player.facingY = dy / dist;
         }
     }
 
@@ -1980,6 +2014,7 @@ function update(timestamp) {
     );
 
     if (player.skillCdTimer > 0) player.skillCdTimer--;
+    if (player.peelTimer > 0) player.peelTimer--;
 
     if (player.isShielding) {
         player.shieldTimer--;
@@ -2271,6 +2306,8 @@ function draw() {
     // プレイヤーの描画
     if (selectedChar === 'strawberry') {
         drawStrawberry(player.x, player.y, player.radius, player.isShielding);
+    } else if (selectedChar === 'orange') {
+        drawOrange(player.x, player.y, player.radius, player.peelTimer > 0);
     } else if (selectedChar === 'grape') {
         if (player.isSplit) {
             player.clones.forEach(c => {
@@ -2342,6 +2379,46 @@ function drawStrawberry(x, y, radius, isShielding) {
     ctx.lineTo(0, -radius - 10);
     ctx.lineTo(3, -radius - 3);
     ctx.lineTo(10, -radius - 8);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+}
+
+// ミカンの描画
+function drawOrange(x, y, radius, isPeeling) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (isPeeling) {
+        ctx.strokeStyle = '#f39c12';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 9, -1.1, 1.1);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 13, 1.8, 3.1);
+        ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff9f43';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#e67e22';
+    ctx.stroke();
+
+    ctx.fillStyle = '#2ed573';
+    ctx.beginPath();
+    ctx.moveTo(0, -radius);
+    ctx.lineTo(-8, -radius - 7);
+    ctx.lineTo(2, -radius - 4);
+    ctx.lineTo(8, -radius - 9);
+    ctx.lineTo(7, -radius);
     ctx.closePath();
     ctx.fill();
 
